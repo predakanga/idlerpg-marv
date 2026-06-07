@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Marv.Plugins.IdleRpg.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Marv.Plugins.IdleRpg.Tests.csproj" />
+  </Folder>
+</Solution>
