@@ -10,3 +10,28 @@ Our goal is to match the original's output and behavior as closely as possible, 
 
 I'd like you to start by planning out the overall process, breaking it into discrete steps that can be actioned after review.
 As part of this initial step, I'd also like you to extend @CLAUDE.md with a summary of the project and to codify the process you'll be using there.
+
+## Flatten src layout
+**Date:** 2026-06-08
+**Prompt:**
+Do we actually need the whole src/plugins/Marv.Plugins.IdleRpg hierarchy? This is it's own project, so I would expect to just use src, even if we do use that namespace.
+
+## Fix solution name
+**Date:** 2026-06-08
+**Prompt:**
+Sorry, that cableguy-marv.slnx instruction was an accidental carryover from another project. Delete it from CLAUDE.md and adjust your plan to use a more sensible solution name.
+
+## Add Marv API gap logging
+**Date:** 2026-06-08
+**Prompt:**
+I'd also like you to keep a log when you find deficiencies with the Marv API; these will be used to improve the upstream bot later.
+
+## Approve plan and begin implementation
+**Date:** 2026-06-08
+**Prompt:**
+Go ahead
+
+## Continue implementation (Step 5)
+**Date:** 2026-06-08
+**Prompt:**
+Carry on

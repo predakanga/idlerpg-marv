@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Marv.Plugins.IdleRpg.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\lib\marv\src\Marv.Core\Marv.Core.csproj" />
   </ItemGroup>
 
