@@ -20,3 +20,15 @@ either live on the plugin class itself or use a delegate pattern.
 **Suggested:** Allow handler groups to receive the owning plugin instance,
 or let the plugin register additional services before handler group
 discovery.
+
+### No outgoing message queue access
+The original bot's CLEARQ command clears the outgoing message queue.
+Marv manages its own queue internally with no plugin-facing API to
+inspect or clear it. **Suggested:** Expose queue length/clear methods
+on `IBot`, or provide an `IMessageQueue` service.
+
+### No config hot-reload mechanism for plugins
+The original bot's REHASH command reloads the config file at runtime.
+Marv's `IOptions<T>` binding is read-once at startup. **Suggested:**
+Use `IOptionsMonitor<T>` or `IOptionsSnapshot<T>` to support config
+reload without restart.

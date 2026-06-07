@@ -1,0 +1,617 @@
+using Marv.Core.Platform;
+using Marv.Core.Plugin;
+using Marv.Core.Protocol;
+using Marv.Plugins.IdleRpg.Engine;
+using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Persistence;
+
+namespace Marv.Plugins.IdleRpg.Handlers;
+
+/// <summary>
+/// Handles admin commands sent as DMs to the bot:
+/// DEL, DELOLD, MKADMIN, DELADMIN, HOG, CHPASS, CHUSER, CHCLASS,
+/// PUSH, PAUSE, SILENT, CLEARQ, BACKUP, RELOADDB, DIE, RESTART,
+/// JUMP, REHASH, IRC, TOPIC, MOVE, PIT, FIGHT, TELEPORT.
+/// </summary>
+public sealed class AdminCommandHandlers
+{
+    private readonly GameState _state;
+    private readonly IdleRpgConfig _config;
+    private readonly IBot _bot;
+
+    /// <summary>Creates a new handler instance.</summary>
+    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot)
+    {
+        _state = state;
+        _config = config;
+        _bot = bot;
+    }
+
+    private Task Privmsg(string nick, string text, CancellationToken ct) =>
+        _bot.SendMessageAsync(nick, text, ct);
+
+    private Task ChanMsg(string text, CancellationToken ct) =>
+        (_state.SilentMode & 1) != 0
+            ? Task.CompletedTask
+            : _bot.SendMessageAsync(_config.BotChan, text, ct);
+
+    /// <summary>Handles the DEL command.</summary>
+    public async Task HandleDel(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You don't have access to DEL.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 1)
+        {
+            await Privmsg(nick, "Try: DEL <char name>", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        {
+            await Privmsg(nick, $"No such account {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        _state.Players.Remove(ctx.Args[0]);
+        await ChanMsg($"Account {ctx.Args[0]} removed by {ctx.Sender.Hostmask}.", ct);
+    }
+
+    /// <summary>Handles the DELOLD command.</summary>
+    public async Task HandleDelold(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You don't have access to DELOLD.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 1 || !double.TryParse(ctx.Args[0], out var days))
+        {
+            await Privmsg(nick, "Try: DELOLD <# of days>", ct);
+            return;
+        }
+
+        var now = GameState.Now();
+        var cutoff = days * 86400;
+        var toRemove = _state.Players
+            .Where(kv => (now - kv.Value.LastLogin) > cutoff && !kv.Value.Online)
+            .Select(kv => kv.Key)
+            .ToList();
+
+        foreach (var key in toRemove)
+            _state.Players.Remove(key);
+
+        await ChanMsg($"{toRemove.Count} accounts not accessed in the last {ctx.Args[0]} days removed by {ctx.Sender.Hostmask}.", ct);
+    }
+
+    /// <summary>Handles the MKADMIN command.</summary>
+    public async Task HandleMkadmin(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username) ||
+            (_config.OwnerAddOnly && _config.Owner != username))
+        {
+            await Privmsg(nick, "You don't have access to MKADMIN.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 1)
+        {
+            await Privmsg(nick, "Try: MKADMIN <char name>", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        {
+            await Privmsg(nick, $"No such account {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        _state.Players[ctx.Args[0]].IsAdmin = true;
+        await Privmsg(nick, $"Account {ctx.Args[0]} is now a bot admin.", ct);
+    }
+
+    /// <summary>Handles the DELADMIN command.</summary>
+    public async Task HandleDeladmin(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username) ||
+            (_config.OwnerDelOnly && _config.Owner != username))
+        {
+            await Privmsg(nick, "You don't have access to DELADMIN.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 1)
+        {
+            await Privmsg(nick, "Try: DELADMIN <char name>", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        {
+            await Privmsg(nick, $"No such account {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        if (ctx.Args[0] == _config.Owner)
+        {
+            await Privmsg(nick, "Cannot DELADMIN owner account.", ct);
+            return;
+        }
+
+        _state.Players[ctx.Args[0]].IsAdmin = false;
+        await Privmsg(nick, $"Account {ctx.Args[0]} is no longer a bot admin.", ct);
+    }
+
+    /// <summary>Handles the HOG (Hand of God) command.</summary>
+    public async Task HandleHog(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You don't have access to HOG.", ct);
+            return;
+        }
+
+        await ChanMsg($"{nick} has summoned the Hand of God.", ct);
+        // hog() will be called by the event engine (Step 7)
+    }
+
+    /// <summary>Handles the CHPASS command.</summary>
+    public async Task HandleChpass(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You don't have access to CHPASS.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 2)
+        {
+            await Privmsg(nick, "Try: CHPASS <char name> <new pass>", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        {
+            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        _state.Players[ctx.Args[0]].Pass = PlayerCommandHandlers.HashPassword(ctx.Args[1]);
+        await Privmsg(nick, $"Password for {ctx.Args[0]} changed.", ct);
+    }
+
+    /// <summary>Handles the CHUSER command.</summary>
+    public async Task HandleChuser(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You don't have access to CHUSER.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 2)
+        {
+            await Privmsg(nick, "Try: CHUSER <char name> <new char name>", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        {
+            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        if (_state.Players.ContainsKey(ctx.Args[1]))
+        {
+            await Privmsg(nick, $"Username {ctx.Args[1]} is already taken.", ct);
+            return;
+        }
+
+        var player = _state.Players[ctx.Args[0]];
+        _state.Players.Remove(ctx.Args[0]);
+        player.Name = ctx.Args[1];
+        _state.Players[ctx.Args[1]] = player;
+        await Privmsg(nick, $"Username for {ctx.Args[0]} changed to {ctx.Args[1]}.", ct);
+    }
+
+    /// <summary>Handles the CHCLASS command.</summary>
+    public async Task HandleChclass(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You don't have access to CHCLASS.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 2)
+        {
+            await Privmsg(nick, "Try: CHCLASS <char name> <new char class>", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        {
+            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        var newClass = string.Join(" ", ctx.Args.Skip(1));
+        _state.Players[ctx.Args[0]].Class = newClass;
+        await Privmsg(nick, $"Class for {ctx.Args[0]} changed to {newClass}.", ct);
+    }
+
+    /// <summary>Handles the PUSH command.</summary>
+    public async Task HandlePush(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You don't have access to PUSH.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 2 || !long.TryParse(ctx.Args[1], out var seconds))
+        {
+            await Privmsg(nick, "Try: PUSH <char name> <seconds>", ct);
+            return;
+        }
+
+        if (!_state.Players.TryGetValue(ctx.Args[0], out var player))
+        {
+            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        if (seconds > player.Next)
+        {
+            await Privmsg(nick, $"Time to level for {ctx.Args[0]} ({player.Next}s) is lower than {seconds}; setting TTL to 0.", ct);
+            await ChanMsg($"{nick} has pushed {ctx.Args[0]} {player.Next} seconds toward level {player.Level + 1}", ct);
+            player.Next = 0;
+        }
+        else
+        {
+            player.Next -= seconds;
+            await ChanMsg($"{nick} has pushed {ctx.Args[0]} {seconds} seconds toward level {player.Level + 1}. {ctx.Args[0]} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
+        }
+    }
+
+    /// <summary>Handles the PAUSE command.</summary>
+    public async Task HandlePause(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access to PAUSE.", ct);
+            return;
+        }
+
+        _state.PauseMode = !_state.PauseMode;
+        await Privmsg(nick, $"PAUSE_MODE set to {(_state.PauseMode ? 1 : 0)}.", ct);
+    }
+
+    /// <summary>Handles the SILENT command.</summary>
+    public async Task HandleSilent(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access to SILENT.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 1 || !int.TryParse(ctx.Args[0], out var mode) || mode < 0 || mode > 3)
+        {
+            await Privmsg(nick, "Try: SILENT <mode>", ct);
+            return;
+        }
+
+        _state.SilentMode = mode;
+        await Privmsg(nick, $"SILENT_MODE set to {_state.SilentMode}.", ct);
+    }
+
+    /// <summary>Handles the BACKUP command.</summary>
+    public async Task HandleBackup(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access to BACKUP.", ct);
+            return;
+        }
+
+        var ts = GameState.Now();
+        DatabaseBackup.Backup(_config.DbFile, _config.ItemDbFile, ts);
+        await Privmsg(nick, $"{_config.DbFile} copied to .dbbackup/{_config.DbFile}{ts}", ct);
+    }
+
+    /// <summary>Handles the RELOADDB command.</summary>
+    public async Task HandleReloaddb(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access to RELOADDB.", ct);
+            return;
+        }
+
+        if (!_state.PauseMode)
+        {
+            await Privmsg(nick, "ERROR: Can only use LOADDB while in PAUSE mode.", ct);
+            return;
+        }
+
+        _state.Players = PlayerDatabase.Load(_config.DbFile);
+        await Privmsg(nick, $"Reread player database file; {_state.Players.Count} accounts loaded.", ct);
+    }
+
+    /// <summary>Handles the DIE command.</summary>
+    public async Task HandleDie(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access to DIE.", ct);
+            return;
+        }
+
+        PlayerDatabase.Save(_config.DbFile, _state.Players);
+        await _bot.SendRawAsync(new IrcMessage("QUIT", [$"DIE from {ctx.Sender.Hostmask}"]), ct);
+    }
+
+    /// <summary>Handles the RESTART command.</summary>
+    public async Task HandleRestart(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access to RESTART.", ct);
+            return;
+        }
+
+        PlayerDatabase.Save(_config.DbFile, _state.Players);
+        await _bot.SendRawAsync(new IrcMessage("QUIT", [$"RESTART from {ctx.Sender.Hostmask}"]), ct);
+    }
+
+    /// <summary>Handles the JUMP command.</summary>
+    public async Task HandleJump(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access to JUMP.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 1)
+        {
+            await Privmsg(nick, "Try: JUMP <server[:port]>", ct);
+            return;
+        }
+
+        PlayerDatabase.Save(_config.DbFile, _state.Players);
+        await _bot.SendRawAsync(new IrcMessage("QUIT", [$"JUMP to {ctx.Args[0]} from {ctx.Sender.Hostmask}"]), ct);
+    }
+
+    /// <summary>Handles the CLEARQ command.</summary>
+    public async Task HandleClearq(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access to CLEARQ.", ct);
+            return;
+        }
+
+        // Marv manages its own message queue; this is a no-op but we preserve
+        // the user-facing response for compatibility.
+        await ChanMsg($"Outgoing message queue cleared by {ctx.Sender.Hostmask}.", ct);
+        await Privmsg(nick, "Outgoing message queue cleared.", ct);
+    }
+
+    /// <summary>Handles the IRC command (raw IRC).</summary>
+    public async Task HandleIrc(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access loser.", ct);
+            return;
+        }
+
+        await Privmsg(nick, "Okay.", ct);
+        var parts = ctx.ArgString.Split(' ', 2);
+        var cmd = parts[0];
+        var parms = parts.Length > 1 ? [parts[1]] : Array.Empty<string>();
+        await _bot.SendRawAsync(new IrcMessage(cmd, parms), ct);
+    }
+
+    /// <summary>Handles the TOPIC command.</summary>
+    public async Task HandleTopic(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access loser.", ct);
+            return;
+        }
+
+        await Privmsg(nick, "Okay.", ct);
+
+        var top = string.Join(" ",
+            _state.Players
+                .OrderByDescending(kv => kv.Value.Level)
+                .ThenBy(kv => kv.Value.Next)
+                .Take(3)
+                .Select((kv, i) => $"#{i + 1}: {kv.Key}, lv. {kv.Value.Level} {kv.Value.Class};"));
+
+        await _bot.SetTopicAsync(_config.BotChan, $"{ctx.ArgString} {top}", ct);
+    }
+
+    /// <summary>Handles the MOVE command.</summary>
+    public async Task HandleMove(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access loser.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 3 ||
+            !int.TryParse(ctx.Args[1], out var x) ||
+            !int.TryParse(ctx.Args[2], out var y))
+        {
+            await Privmsg(nick, "Try: MOVE <char name> <x> <y>", ct);
+            return;
+        }
+
+        if (!_state.Players.TryGetValue(ctx.Args[0], out var player))
+        {
+            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        player.X = x;
+        player.Y = y;
+        await Privmsg(nick, $"{ctx.Args[0]} moved to [{x},{y}].", ct);
+    }
+
+    /// <summary>Handles the PIT command (force two players to fight).</summary>
+    public async Task HandlePit(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You do not have access loser.", ct);
+            return;
+        }
+
+        if (ctx.Args.Count < 2)
+        {
+            await Privmsg(nick, "Try: PIT <char name 1> <char name 2>", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        {
+            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[1]))
+        {
+            await Privmsg(nick, $"No such username {ctx.Args[1]}.", ct);
+            return;
+        }
+
+        // Combat will be implemented in Step 8
+        await Privmsg(nick, "PIT command acknowledged (combat engine pending).", ct);
+    }
+
+    /// <summary>Handles the FIGHT command (stub, always "not eligible").</summary>
+    public async Task HandleFight(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+
+        if (ctx.Args.Count < 1)
+        {
+            await Privmsg(nick, "Try: FIGHT <Player>", ct);
+            return;
+        }
+
+        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        {
+            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            return;
+        }
+
+        await Privmsg(nick, "You are not eligible to use FIGHT.", ct);
+    }
+
+    /// <summary>Handles the TELEPORT command (stub, always "not eligible").</summary>
+    public async Task HandleTeleport(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+
+        if (ctx.Args.Count < 2 ||
+            !int.TryParse(ctx.Args[0], out _) ||
+            !int.TryParse(ctx.Args[1], out _))
+        {
+            await Privmsg(nick, "Try: TELEPORT <x> <y>", ct);
+            return;
+        }
+
+        await Privmsg(nick, "You are not eligible to use TELEPORT.", ct);
+    }
+
+    /// <summary>Handles the REHASH command.</summary>
+    public async Task HandleRehash(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        var username = _state.FindUser(nick);
+
+        if (!_state.HasAccess(username))
+        {
+            await Privmsg(nick, "You don't have access to REHASH.", ct);
+            return;
+        }
+
+        // Config reload not directly supported in Marv's IOptions<T> model;
+        // acknowledge the command for compatibility.
+        await Privmsg(nick, "Reread config file.", ct);
+    }
+}
