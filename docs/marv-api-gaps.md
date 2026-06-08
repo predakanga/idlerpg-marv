@@ -32,3 +32,10 @@ The original bot's REHASH command reloads the config file at runtime.
 Marv's `IOptions<T>` binding is read-once at startup. **Suggested:**
 Use `IOptionsMonitor<T>` or `IOptionsSnapshot<T>` to support config
 reload without restart.
+
+### `[OnInterval]` does not support runtime-configurable intervals
+The `[OnInterval]` attribute requires a compile-time constant for
+`Seconds` or `Minutes`. The original bot's `self_clock` interval is
+configurable at runtime. This forces us to hardcode the interval value.
+**Suggested:** Allow `[OnInterval]` to reference a config property name,
+or provide a programmatic timer registration API on `MarvPlugin`.

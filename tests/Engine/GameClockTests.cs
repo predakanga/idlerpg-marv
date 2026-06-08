@@ -1,0 +1,122 @@
+using Marv.Core.Platform;
+using Marv.Plugins.IdleRpg.Engine;
+using Marv.Plugins.IdleRpg.Models;
+using NSubstitute;
+using Xunit;
+
+namespace Marv.Plugins.IdleRpg.Tests.Engine;
+
+public class GameClockTests
+{
+    private readonly IBot _bot;
+    private readonly IdleRpgConfig _config;
+    private readonly GameState _state;
+    private readonly GameClock _clock;
+
+    public GameClockTests()
+    {
+        _bot = Substitute.For<IBot>();
+        var self = Substitute.For<IUser>();
+        self.Nick.Returns("IdleBot");
+        _bot.Self.Returns(self);
+
+        _config = new IdleRpgConfig
+        {
+            BotChan = "#test",
+            RpBase = 600,
+            SelfClock = 3,
+            WriteQuestFile = false,
+        };
+        var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
+        var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
+        var itemEngine = new ItemEngine("IdleBot");
+
+        _state = new GameState
+        {
+            LevelCalc = levelCalc,
+            PenaltyEngine = penaltyEngine,
+            ItemEngine = itemEngine,
+            PrimNick = "IdleBot",
+        };
+
+        var eventEngine = new EventEngine(_state, _config, _bot);
+        var combatEngine = new CombatEngine(_state, _config, _bot);
+        var movementEngine = new MovementEngine(_state, _config, combatEngine, _bot);
+        var questEngine = new QuestEngine(_state, _config, _bot);
+
+        _clock = new GameClock(_state, _config, _bot, eventEngine, combatEngine, movementEngine, questEngine);
+    }
+
+    [Fact]
+    public async Task Tick_NoOnlinePlayers_DoesNothing()
+    {
+        _state.Players["Hero"] = new Player
+        {
+            Name = "Hero", Nick = "HN", Online = false, Level = 5, Next = 5000,
+        };
+
+        await _clock.Tick(CancellationToken.None);
+
+        Assert.Equal(5000, _state.Players["Hero"].Next);
+    }
+
+    [Fact]
+    public async Task Tick_ResetsLastReg()
+    {
+        _state.LastReg = 5;
+
+        await _clock.Tick(CancellationToken.None);
+
+        Assert.Equal(0, _state.LastReg);
+    }
+
+    [Fact]
+    public async Task Tick_ReducesPlayerTtl()
+    {
+        _state.LastTime = GameState.Now() - 10;
+        _state.Players["Hero"] = new Player
+        {
+            Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 50000,
+        };
+        _state.OnChan["HN"] = GameState.Now() - 100;
+
+        await _clock.Tick(CancellationToken.None);
+
+        Assert.True(_state.Players["Hero"].Next < 50000);
+    }
+
+    [Fact]
+    public async Task Tick_PlayerLevelsUp_WhenNextReachesZero()
+    {
+        _state.LastTime = GameState.Now() - 10;
+        _state.Players["Hero"] = new Player
+        {
+            Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 5,
+            Class = "Warrior",
+        };
+        _state.OnChan["HN"] = GameState.Now() - 100;
+
+        await _clock.Tick(CancellationToken.None);
+
+        Assert.Equal(6, _state.Players["Hero"].Level);
+        await _bot.Received().SendMessageAsync("#test",
+            Arg.Is<string>(s => s.Contains("attained level 6")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Tick_LastTimeOne_SkipsLevelProcessing()
+    {
+        _state.LastTime = 1;
+        _state.Players["Hero"] = new Player
+        {
+            Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 5,
+        };
+        _state.OnChan["HN"] = GameState.Now() - 100;
+
+        await _clock.Tick(CancellationToken.None);
+
+        Assert.Equal(5, _state.Players["Hero"].Next);
+        Assert.Equal(5, _state.Players["Hero"].Level);
+    }
+}

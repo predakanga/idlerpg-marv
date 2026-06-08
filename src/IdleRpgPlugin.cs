@@ -1,8 +1,10 @@
+using Marv.Core.Events;
 using Marv.Core.Platform;
 using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Persistence;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -18,6 +20,9 @@ public class IdleRpgPlugin : MarvPlugin
     private readonly GameState _state;
     private readonly PlayerCommandHandlers _playerCommands;
     private readonly AdminCommandHandlers _adminCommands;
+    private readonly ChannelEventHandlers _channelEvents;
+    private readonly MessagePenaltyHandler _messagePenalty;
+    private readonly GameClock _gameClock;
 
     /// <summary>
     /// Creates a new <see cref="IdleRpgPlugin"/> instance.
@@ -46,6 +51,25 @@ public class IdleRpgPlugin : MarvPlugin
 
         _playerCommands = new PlayerCommandHandlers(_state, _config, bot);
         _adminCommands = new AdminCommandHandlers(_state, _config, bot);
+
+        var questEngine = new QuestEngine(_state, _config, bot);
+        var eventEngine = new EventEngine(_state, _config, bot);
+        var combatEngine = new CombatEngine(_state, _config, bot);
+        var movementEngine = new MovementEngine(_state, _config, combatEngine, bot);
+
+        _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine);
+        _messagePenalty = new MessagePenaltyHandler(_state, _config, bot);
+        _gameClock = new GameClock(_state, _config, bot, eventEngine, combatEngine, movementEngine, questEngine);
+
+        // Load databases
+        if (File.Exists(_config.DbFile))
+            _state.Players = PlayerDatabase.Load(_config.DbFile);
+        if (File.Exists(_config.ItemDbFile))
+            _state.MapItems = ItemDatabase.Load(_config.ItemDbFile, GameState.Now());
+
+        // Load event texts
+        eventEngine.LoadEvents();
+        questEngine.LoadQuests();
     }
 
     /// <summary>Handles the REGISTER command (DM only, no prefix).</summary>
@@ -224,4 +248,53 @@ public class IdleRpgPlugin : MarvPlugin
     [OnCommand("teleport", Prefix = "", DirectOnly = true)]
     public Task OnTeleport(CommandContext ctx, CancellationToken ct) =>
         _adminCommands.HandleTeleport(ctx, ct);
+
+    // --- Channel events ---
+
+    /// <summary>Handles a user joining the game channel.</summary>
+    [OnEvent]
+    public Task OnUserJoined(UserJoinedEvent evt, CancellationToken ct) =>
+        _channelEvents.HandleJoin(evt, ct);
+
+    /// <summary>Handles a user quitting IRC.</summary>
+    [OnEvent]
+    public Task OnUserQuit(UserQuitEvent evt, CancellationToken ct) =>
+        _channelEvents.HandleQuit(evt, ct);
+
+    /// <summary>Handles a user parting the game channel.</summary>
+    [OnEvent]
+    public Task OnUserParted(UserPartedEvent evt, CancellationToken ct) =>
+        _channelEvents.HandlePart(evt, ct);
+
+    /// <summary>Handles a nick change.</summary>
+    [OnEvent]
+    public Task OnNickChanged(NickChangedEvent evt, CancellationToken ct) =>
+        _channelEvents.HandleNickChange(evt, ct);
+
+    /// <summary>Handles a user being kicked from the channel.</summary>
+    [OnEvent]
+    public Task OnUserKicked(UserKickedEvent evt, CancellationToken ct) =>
+        _channelEvents.HandleKick(evt, ct);
+
+    // --- Message penalty ---
+
+    /// <summary>Penalizes channel messages (PRIVMSG).</summary>
+    [OnEvent]
+    public Task OnChannelMessage(MessageEvent evt, CancellationToken ct) =>
+        _messagePenalty.HandleChannelMessage(evt, ct);
+
+    /// <summary>Penalizes channel notices.</summary>
+    [OnEvent]
+    public Task OnChannelNotice(NoticeEvent evt, CancellationToken ct) =>
+        _messagePenalty.HandleChannelNotice(evt, ct);
+
+    // --- Game tick ---
+
+    /// <summary>Main game loop, equivalent to rpcheck() in the original.</summary>
+    [OnInterval(Seconds = 3)]
+    public async Task OnGameTick(CancellationToken ct)
+    {
+        _channelEvents.CheckSplits();
+        await _gameClock.Tick(ct);
+    }
 }

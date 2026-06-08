@@ -131,4 +131,7 @@ public sealed class IdleRpgConfig
 
     /// <summary>Auto-login users on reconnect based on saved user@host.</summary>
     public bool AutoLogin { get; set; }
+
+    /// <summary>Ban users who post URLs within 90 seconds of joining.</summary>
+    public bool AdvertBan { get; set; }
 }
