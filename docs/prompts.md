@@ -40,3 +40,8 @@ Carry on
 **Date:** 2026-06-09
 **Prompt:**
 Continue
+
+## Break audit issues into change specifications
+**Date:** 2026-06-09
+**Prompt:**
+Take the issues found by @docs/perl-audit.md and break them into individual change specifications, to be stored in docs/change_specs. You can merge issues where appropriate (i.e. issues 2+4).
