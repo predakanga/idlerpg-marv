@@ -45,7 +45,7 @@ public class EventEngineTests
         };
 
         var originalNext = _state.Players["Hero"].Next;
-        await _engine.Hog(CancellationToken.None);
+        await _engine.HandOfGod(CancellationToken.None);
 
         // TTL should have changed (either increased or decreased)
         Assert.NotEqual(originalNext, _state.Players["Hero"].Next);
@@ -56,7 +56,7 @@ public class EventEngineTests
     public async Task Hog_NoOnlinePlayers_DoesNothing()
     {
         _state.Players["Offline"] = new Player { Name = "Offline", Online = false };
-        await _engine.Hog(CancellationToken.None);
+        await _engine.HandOfGod(CancellationToken.None);
         await _bot.DidNotReceive().SendMessageAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 

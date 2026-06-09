@@ -45,3 +45,23 @@ Continue
 **Date:** 2026-06-09
 **Prompt:**
 Take the issues found by @docs/perl-audit.md and break them into individual change specifications, to be stored in docs/change_specs. You can merge issues where appropriate (i.e. issues 2+4).
+
+## Add change specs index
+**Date:** 2026-06-09
+**Prompt:**
+Also create an index for the change specs in docs/change_specs/README.md, including info about each CS's status and dependencies
+
+## Flatten index table
+**Date:** 2026-06-09
+**Prompt:**
+The index shouldn't have separate sections per priority; that should just be another column
+
+## CS-01 rename note
+**Date:** 2026-06-10
+**Prompt:**
+Regarding CS-01, make a note that Hog stands for HandOfGod and should be renamed appropriate
+
+## Implement CS-01 through CS-04
+**Date:** 2026-06-10
+**Prompt:**
+Okay, go ahead and implement CS-01 to CS-04

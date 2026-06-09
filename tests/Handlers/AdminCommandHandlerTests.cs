@@ -41,7 +41,9 @@ public class AdminCommandHandlerTests
             Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true
         };
 
-        _handlers = new AdminCommandHandlers(_state, _config, _bot);
+        var eventEngine = new EventEngine(_state, _config, _bot);
+        var combatEngine = new CombatEngine(_state, _config, _bot);
+        _handlers = new AdminCommandHandlers(_state, _config, _bot, eventEngine, combatEngine);
     }
 
     private CommandContext MakeCtx(string nick, string command, params string[] args)

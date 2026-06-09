@@ -81,14 +81,14 @@ public sealed class GameClock
 
         if (!_config.NoScale)
         {
-            if (rng.NextDouble() * (20.0 * 86400 / sc) < online) await _events.Hog(ct);
+            if (rng.NextDouble() * (20.0 * 86400 / sc) < online) await _events.HandOfGod(ct);
             if (rng.NextDouble() * (24.0 * 86400 / sc) < online) await _combat.TeamBattle(ct);
             if (rng.NextDouble() * (8.0 * 86400 / sc) < online) await _events.Calamity(ct);
             if (rng.NextDouble() * (4.0 * 86400 / sc) < online) await _events.Godsend(ct);
         }
         else
         {
-            if (rng.Next(4000) < 1) await _events.Hog(ct);
+            if (rng.Next(4000) < 1) await _events.HandOfGod(ct);
             if (rng.Next(4000) < 1) await _combat.TeamBattle(ct);
             if (rng.Next(4000) < 1) await _events.Calamity(ct);
             if (rng.Next(2000) < 1) await _events.Godsend(ct);

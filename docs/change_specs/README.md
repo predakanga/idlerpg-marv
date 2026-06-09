@@ -5,10 +5,10 @@ Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
 
 | Spec | Title | Severity | Status | Dependencies | Audit issues |
 |------|-------|----------|--------|--------------|--------------|
-| [CS-01](CS-01_hog_command_call_hog.md) | HOG command must call `Hog()` | HIGH | Not started | None | #7 |
-| [CS-02](CS-02_logout_quest_penalty.md) | LOGOUT must trigger quest penalty check | HIGH | Not started | None | #8 |
-| [CS-03](CS-03_pit_command_collision_fight.md) | PIT command must call `CollisionFight()` | HIGH | Not started | None | #11 |
-| [CS-04](CS-04_map_item_pickup.md) | Players must pick up items from the map | HIGH | Not started | None | #13, #16 |
+| [CS-01](CS-01_hog_command_call_hog.md) | HOG command must call `HandOfGod()` | HIGH | Done | None | #7 |
+| [CS-02](CS-02_logout_quest_penalty.md) | LOGOUT must trigger quest penalty check | HIGH | Done | None | #8 |
+| [CS-03](CS-03_pit_command_collision_fight.md) | PIT command must call `CollisionFight()` | HIGH | Done | None | #11 |
+| [CS-04](CS-04_map_item_pickup.md) | Players must pick up items from the map | HIGH | Done | None | #13, #16 |
 | [CS-05](CS-05_clear_online_on_load.md) | Clear Online flags on initial load | HIGH | Not started | None | #15 |
 | [CS-06](CS-06_who_based_autologin.md) | WHO-based auto-login on reconnect | Medium | Not started | Marv raw-numeric support (352, 315) | #2, #4 |
 | [CS-07](CS-07_adban_okurl_and_limit.md) | Ad ban OkUrl whitelist and ban limit | Medium | Not started | None | #12 |

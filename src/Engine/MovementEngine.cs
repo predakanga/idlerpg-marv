@@ -12,14 +12,16 @@ public sealed class MovementEngine
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
     private readonly CombatEngine _combat;
+    private readonly EventEngine _events;
     private readonly IBot _bot;
 
     /// <summary>Creates a new movement engine.</summary>
-    public MovementEngine(GameState state, IdleRpgConfig config, CombatEngine combat, IBot bot)
+    public MovementEngine(GameState state, IdleRpgConfig config, CombatEngine combat, EventEngine events, IBot bot)
     {
         _state = state;
         _config = config;
         _combat = combat;
+        _events = events;
         _bot = bot;
     }
 
@@ -77,6 +79,8 @@ public sealed class MovementEngine
             {
                 positions[posKey] = (name, false);
             }
+
+            await PickUpItems(name, player, ct);
         }
     }
 
@@ -140,6 +144,8 @@ public sealed class MovementEngine
             {
                 positions[posKey] = (name, false);
             }
+
+            await PickUpItems(name, player, ct);
         }
 
         // Move questers toward target
@@ -155,7 +161,28 @@ public sealed class MovementEngine
                 if (qp.Y != target[1])
                     qp.Y += qp.Y < target[1] ? 1 : -1;
             }
+
+            await PickUpItems(q, qp, ct);
         }
+    }
+
+    private async Task PickUpItems(string name, Player player, CancellationToken ct)
+    {
+        var posKey = $"{player.X}:{player.Y}";
+        if (!_state.MapItems.TryGetValue(posKey, out var items)) return;
+
+        for (var i = items.Count - 1; i >= 0; i--)
+        {
+            var mapItem = items[i];
+            if (mapItem.Level.Level > player.Items[mapItem.Type].Level)
+            {
+                await _events.ExchangeItem(player, mapItem.Type, mapItem.Level, ct);
+                items.RemoveAt(i);
+            }
+        }
+
+        if (items.Count == 0)
+            _state.MapItems.Remove(posKey);
     }
 
     private void MovePlayer(Player player)

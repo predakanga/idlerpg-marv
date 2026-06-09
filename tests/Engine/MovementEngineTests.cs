@@ -35,7 +35,8 @@ public class MovementEngineTests
         };
 
         var combat = new CombatEngine(_state, _config, _bot);
-        _engine = new MovementEngine(_state, _config, combat, _bot);
+        var events = new EventEngine(_state, _config, _bot);
+        _engine = new MovementEngine(_state, _config, combat, events, _bot);
     }
 
     [Fact]

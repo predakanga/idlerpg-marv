@@ -16,13 +16,15 @@ public sealed class PlayerCommandHandlers
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
+    private readonly QuestEngine _quest;
 
     /// <summary>Creates a new handler instance.</summary>
-    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot)
+    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest)
     {
         _state = state;
         _config = config;
         _bot = bot;
+        _quest = quest;
     }
 
     /// <summary>Sends a PRIVMSG to the user.</summary>
@@ -228,9 +230,13 @@ public sealed class PlayerCommandHandlers
             return;
         }
 
-        _state.PenaltyEngine.ApplyPenalty(_state.Players[username], PenaltyType.Logout);
-        var pen = _state.PenaltyEngine.CalculatePenalty(PenaltyType.Logout, _state.Players[username].Level);
+        var player = _state.Players[username];
+        await _quest.QuestPenCheck(username, ct);
+        _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Logout);
+        var pen = _state.PenaltyEngine.CalculatePenalty(PenaltyType.Logout, player.Level);
         await Notice(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for LOGOUT command.", ct);
+        player.Online = false;
+        player.Nick = "";
     }
 
     /// <summary>Handles the WHOAMI command.</summary>

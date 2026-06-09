@@ -41,7 +41,7 @@ public class GameClockTests
 
         var eventEngine = new EventEngine(_state, _config, _bot);
         var combatEngine = new CombatEngine(_state, _config, _bot);
-        var movementEngine = new MovementEngine(_state, _config, combatEngine, _bot);
+        var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, _bot);
         var questEngine = new QuestEngine(_state, _config, _bot);
 
         _clock = new GameClock(_state, _config, _bot, eventEngine, combatEngine, movementEngine, questEngine);

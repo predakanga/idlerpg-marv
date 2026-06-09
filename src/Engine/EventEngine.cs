@@ -51,7 +51,7 @@ public sealed class EventEngine
         _bot.SendNoticeAsync(nick, text, ct);
 
     /// <summary>Hand of God: random player gains or loses 5-75% of TTL.</summary>
-    public async Task Hog(CancellationToken ct)
+    public async Task HandOfGod(CancellationToken ct)
     {
         var online = _state.Players.Values.Where(p => p.Online).ToList();
         if (online.Count == 0) return;

@@ -36,7 +36,8 @@ public class PlayerCommandHandlerTests
             PrimNick = "IdleBot",
         };
 
-        _handlers = new PlayerCommandHandlers(_state, _config, _bot);
+        var questEngine = new QuestEngine(_state, _config, _bot);
+        _handlers = new PlayerCommandHandlers(_state, _config, _bot, questEngine);
     }
 
     private CommandContext MakeCtx(string command, params string[] args)

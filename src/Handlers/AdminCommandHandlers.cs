@@ -18,13 +18,17 @@ public sealed class AdminCommandHandlers
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
+    private readonly EventEngine _events;
+    private readonly CombatEngine _combat;
 
     /// <summary>Creates a new handler instance.</summary>
-    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot)
+    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat)
     {
         _state = state;
         _config = config;
         _bot = bot;
+        _events = events;
+        _combat = combat;
     }
 
     private Task Privmsg(string nick, string text, CancellationToken ct) =>
@@ -171,7 +175,7 @@ public sealed class AdminCommandHandlers
         }
 
         await ChanMsg($"{nick} has summoned the Hand of God.", ct);
-        // hog() will be called by the event engine (Step 7)
+        await _events.HandOfGod(ct);
     }
 
     /// <summary>Handles the CHPASS command.</summary>
@@ -558,8 +562,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        // Combat will be implemented in Step 8
-        await Privmsg(nick, "PIT command acknowledged (combat engine pending).", ct);
+        await _combat.CollisionFight(ctx.Args[0], ctx.Args[1], ct);
     }
 
     /// <summary>Handles the FIGHT command (stub, always "not eligible").</summary>
