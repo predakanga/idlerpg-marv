@@ -25,7 +25,13 @@ Add `EventEngine` as a fourth constructor parameter and store it.
 Update `IdleRpgPlugin.cs` (line 53) to pass `eventEngine` when constructing
 `AdminCommandHandlers`.
 
+### Rename
+
+`Hog` is shorthand for "Hand of God" — rename `EventEngine.Hog()` to
+`EventEngine.HandOfGod()` and `HandleHog` to `HandleHandOfGod` (or similar)
+for clarity. Update all call sites and the command registration.
+
 ### Tests
 
-- Verify that calling `HandleHog` results in `EventEngine.Hog()` being
-  invoked.
+- Verify that calling the HOG command results in `EventEngine.HandOfGod()`
+  being invoked.
