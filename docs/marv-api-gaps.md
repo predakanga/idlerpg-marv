@@ -33,6 +33,27 @@ Marv's `IOptions<T>` binding is read-once at startup. **Suggested:**
 Use `IOptionsMonitor<T>` or `IOptionsSnapshot<T>` to support config
 reload without restart.
 
+### `SendAndAwaitAsync` should fall back when `labeled-response` is unavailable
+`SendAndAwaitAsync` relies on IRCv3 `labeled-response` to correlate
+request/reply pairs. When the server doesn't support this capability,
+the method should fall back to matching replies by context (e.g.,
+channel name for WHO, target for WHOIS) and collecting until the
+terminal numeric (315 for WHO, 318 for WHOIS, etc.). Without this
+fallback, plugins that need request/response pairing must implement
+their own raw-numeric collection, which is fragile and duplicative.
+**Suggested:** Add a fallback correlation strategy to `SendAndAwaitAsync`
+keyed on command type, or expose a `SendAndCollectAsync` variant that
+accepts a terminal-numeric predicate.
+
+### `userhost-in-names` capability not exposed
+If the IRC server supports the IRCv3 `userhost-in-names` capability,
+NAMES replies (353) include `user@host` for each nick. Marv should
+negotiate this capability and expose the extended information in its
+channel member tracking or via a queryable API. This would allow
+plugins to match users by hostmask without issuing WHO commands.
+**Suggested:** Negotiate `userhost-in-names` during capability
+negotiation and populate `IChannel.Members` with full hostmask data.
+
 ### `[OnInterval]` does not support runtime-configurable intervals
 The `[OnInterval]` attribute requires a compile-time constant for
 `Seconds` or `Minutes`. The original bot's `self_clock` interval is

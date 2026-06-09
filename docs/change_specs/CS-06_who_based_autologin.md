@@ -1,4 +1,4 @@
-# CS-06: WHO-based auto-login on reconnect
+# CS-06: Auto-login on reconnect
 
 **Audit issues:** #2, #4
 **Severity:** Medium
@@ -21,6 +21,29 @@ back in.
    update their nick, send a login message, and batch voice changes.
 4. Report count: "X users automatically logged in."
 
+## Approach options
+
+The best approach depends on IRC server capabilities:
+
+1. **`userhost-in-names` capability** (preferred): If the server advertises
+   this IRCv3 capability, NAMES replies (353) include `user@host` alongside
+   each nick. Since the bot receives NAMES automatically on JOIN, no extra
+   command is needed — just parse the extended NAMES response and match
+   against `PrevOnline`.
+
+2. **`labeled-response` capability**: If available, `SendAndAwaitAsync` can
+   send `WHO #channel` and cleanly collect the response. This is the most
+   reliable fallback.
+
+3. **WHO without labeled-response**: The bot sends `WHO #channel` and
+   collects 352 replies until 315 (end of WHO). Without labeled-response,
+   replies must be correlated by channel name, which is fragile if multiple
+   WHO requests overlap.
+
+The implementation should prefer (1) > (2) > (3), falling back as needed.
+This requires `SendAndAwaitAsync` to handle the fallback case gracefully
+when `labeled-response` is not available — see `docs/marv-api-gaps.md`.
+
 ## Required changes
 
 ### Pre-disconnect snapshot
@@ -29,31 +52,21 @@ Before disconnect (or on any quit/error), save a mapping of
 `userhost → username` for all currently online players. Store this in
 `GameState` (e.g., `Dictionary<string, string> PrevOnline`).
 
-### WHO request
+### Post-join matching
 
-After joining the channel (on 001 or equivalent Marv event), send
-`WHO #channel`.
+After joining the channel, obtain the list of `nick + user@host` for
+channel members (via whichever mechanism is available) and match against
+`PrevOnline`. For each match: set the player online, update their nick,
+and queue a voice change.
 
-### WHO reply handling
+### Completion
 
-Register a handler for numeric 352 (RPL_WHOREPLY). Parse out `nick`,
-`user`, `host`. Check if `user@host` exists in `PrevOnline`. If so,
-mark that player as online and record their new nick.
-
-### End-of-WHO handling
-
-Register a handler for numeric 315 (RPL_ENDOFWHO). Batch-voice all
-auto-logged-in players. Send a channel message with the count.
-Clear `PrevOnline`.
-
-### Framework dependency
-
-This requires handling raw IRC numerics (352, 315). Check whether Marv
-exposes these — if not, log in `docs/marv-api-gaps.md`.
+After matching is complete, batch-voice all auto-logged-in players and
+send a channel message with the count. Clear `PrevOnline`.
 
 ### Tests
 
-- Players in `PrevOnline` are auto-logged in when their WHO reply matches.
+- Players in `PrevOnline` are auto-logged in when their user@host matches.
 - Players not in `PrevOnline` are ignored.
 - Voice is applied in batches of `ModesPerLine`.
-- Count message is sent after end-of-WHO.
+- Count message is sent after matching completes.
