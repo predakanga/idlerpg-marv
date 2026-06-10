@@ -1,7 +1,8 @@
-# CS-14: Upgrade Marv submodule to v0.5.0
+# CS-14: Upgrade Marv submodule to v0.5.0 — COMPLETED
 
 **Severity:** Medium
 **Perl ref:** N/A (infrastructure)
+**Status:** Completed
 
 ## Problem
 

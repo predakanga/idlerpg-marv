@@ -5,11 +5,8 @@ for later upstream improvement.
 
 <!-- Format: ### Title, description of the gap, suggested fix -->
 
-### No bot uptime or traffic statistics
-The admin INFO command in the original bot reports bytes sent/received,
-uptime, and outgoing queue size. Marv's `IBot` does not expose any of
-these metrics. **Suggested:** Add `Uptime`, `BytesSent`, `BytesReceived`
-properties to `IBot`, or a separate `IBotStatistics` service.
+### ~~No bot uptime or traffic statistics~~ — resolved in v0.5.0
+Resolved by `IBotStatistics` interface (`IBot.Statistics`). See CS-17.
 
 ### Handler groups created via DI only
 Handler groups (`[HandlerGroup]`) are instantiated via
@@ -21,36 +18,20 @@ either live on the plugin class itself or use a delegate pattern.
 or let the plugin register additional services before handler group
 discovery.
 
-### No outgoing message queue access
-The original bot's CLEARQ command clears the outgoing message queue.
-Marv manages its own queue internally with no plugin-facing API to
-inspect or clear it. **Suggested:** Expose queue length/clear methods
-on `IBot`, or provide an `IMessageQueue` service.
+### ~~No outgoing message queue access~~ — resolved in v0.5.0
+Resolved by `IBot.OutboundQueueCount` and `ClearOutboundQueueAsync`. See CS-16.
 
-### No config hot-reload mechanism for plugins
-The original bot's REHASH command reloads the config file at runtime.
-Marv's `IOptions<T>` binding is read-once at startup. **Suggested:**
-Use `IOptionsMonitor<T>` or `IOptionsSnapshot<T>` to support config
-reload without restart.
+### ~~No config hot-reload mechanism for plugins~~ — resolved in v0.5.0
+Resolved by `reloadOnChange: true` enabling `IOptionsMonitor<T>.OnChange`.
+See CS-18.
 
-### Configurable CTCP VERSION response
-Marv should handle CTCP VERSION replies at the framework level with a
-configurable version string, rather than requiring each plugin to
-implement its own CTCP handler. **Suggested:** Add a `VersionString`
-property to bot configuration; Marv replies to `\x01VERSION\x01`
-automatically using that value (or a sensible default).
+### ~~Configurable CTCP VERSION response~~ — resolved in v0.5.0
+Resolved by `CtcpVersionResponse` config property in `MarvConfiguration`.
+See CS-15.
 
-### `SendAndAwaitAsync` should fall back when `labeled-response` is unavailable
-`SendAndAwaitAsync` relies on IRCv3 `labeled-response` to correlate
-request/reply pairs. When the server doesn't support this capability,
-the method should fall back to matching replies by context (e.g.,
-channel name for WHO, target for WHOIS) and collecting until the
-terminal numeric (315 for WHO, 318 for WHOIS, etc.). Without this
-fallback, plugins that need request/response pairing must implement
-their own raw-numeric collection, which is fragile and duplicative.
-**Suggested:** Add a fallback correlation strategy to `SendAndAwaitAsync`
-keyed on command type, or expose a `SendAndCollectAsync` variant that
-accepts a terminal-numeric predicate.
+### ~~`SendAndAwaitAsync` should fall back when `labeled-response` is unavailable~~ — resolved in v0.5.0
+Resolved by ENDOF* fallback for commands with known terminators (WHO, WHOIS,
+LIST, NAMES, etc.). See CS-06.
 
 ### `userhost-in-names` capability not exposed
 If the IRC server supports the IRCv3 `userhost-in-names` capability,

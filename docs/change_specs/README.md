@@ -18,7 +18,7 @@ Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
 | [CS-11](CS-11_penalty_notice_text.md) | Penalty notice distinguish privmsg vs notice | Low | Done | None | #19 |
 | [CS-12](CS-12_ctcp_version.md) | Respond to CTCP VERSION | Low | Rejected | Upstream: configurable VERSION response in Marv | #5 |
 | [CS-13](CS-13_info_missing_fields.md) | INFO command missing admin stats | Low | Superseded by CS-17 | Marv stats API (bytes, queue) | #9 |
-| [CS-14](CS-14_upgrade_marv_050.md) | Upgrade Marv submodule to v0.5.0 | Medium | Not started | None | — |
+| [CS-14](CS-14_upgrade_marv_050.md) | Upgrade Marv submodule to v0.5.0 | Medium | **Done** | None | — |
 | [CS-15](CS-15_ctcp_version_config.md) | CTCP VERSION via Marv config | Low | Not started | CS-14 | #5 |
 | [CS-16](CS-16_clearq_real_impl.md) | CLEARQ — use real queue API | Medium | Not started | CS-14 | — |
 | [CS-17](CS-17_info_stats.md) | INFO — add uptime, bytes, queue stats | Low | Not started | CS-14 | #9 |
