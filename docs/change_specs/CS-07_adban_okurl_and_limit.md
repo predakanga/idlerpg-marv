@@ -24,8 +24,8 @@ The C# `MessagePenaltyHandler`:
    entry in `_config.OkUrl`. If the message text contains any OkUrl string,
    skip the ban.
 2. Add a ban count check: if `_state.Bans.Count >= 12`, skip banning.
-3. Narrow `ContainsUrl` to only check `http:` to match Perl behavior, OR
-   document the `https:`/`www.` expansion as an intentional improvement.
+3. The `https:` and `www.` checks in `ContainsUrl` are intentional
+   improvements over the Perl original — no change needed there.
 
 ### Tests
 
