@@ -236,4 +236,44 @@ public class AdminCommandHandlerTests
         await _bot.Received().SendMessageAsync("User",
             "You do not have access to CLEARQ.", Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Rehash_Admin_InvokesCallbackAndConfirms()
+    {
+        var rehashed = false;
+        var handlers = new AdminCommandHandlers(_state, _config, _bot,
+            new EventEngine(_state, _config, _bot),
+            new CombatEngine(_state, _config, _bot),
+            onRehash: () => rehashed = true);
+
+        var ctx = MakeCtx("Admin", "rehash");
+        await handlers.HandleRehash(ctx, CancellationToken.None);
+
+        Assert.True(rehashed);
+        await _bot.Received().SendMessageAsync("Admin",
+            "Reread config file.", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Rehash_NonAdmin_Rejected()
+    {
+        _state.Players["Regular"] = new Player { Name = "Regular", Nick = "User", Online = true };
+        var ctx = MakeCtx("User", "rehash");
+        await _handlers.HandleRehash(ctx, CancellationToken.None);
+
+        await _bot.Received().SendMessageAsync("User",
+            "You don't have access to REHASH.", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void CopyFrom_UpdatesSharedConfig()
+    {
+        var original = new IdleRpgConfig { BotChan = "#old", RpBase = 600 };
+        var updated = new IdleRpgConfig { BotChan = "#new", RpBase = 1200 };
+
+        original.CopyFrom(updated);
+
+        Assert.Equal("#new", original.BotChan);
+        Assert.Equal(1200, original.RpBase);
+    }
 }

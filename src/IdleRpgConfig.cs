@@ -137,4 +137,50 @@ public sealed class IdleRpgConfig
 
     /// <summary>Ban users who post URLs within 90 seconds of joining.</summary>
     public bool AdvertBan { get; set; }
+
+    /// <summary>
+    /// Copies all property values from another config instance onto this one,
+    /// allowing in-place updates so all consumers sharing this reference see
+    /// the new values.
+    /// </summary>
+    public void CopyFrom(IdleRpgConfig source)
+    {
+        BotChan = source.BotChan;
+        RpBase = source.RpBase;
+        RpItemBase = source.RpItemBase;
+        RpStep = source.RpStep;
+        RpPenStep = source.RpPenStep;
+        DbFile = source.DbFile;
+        ItemDbFile = source.ItemDbFile;
+        EventsFile = source.EventsFile;
+        ModsFile = source.ModsFile;
+        HelpUrl = source.HelpUrl;
+        AdminCommUrl = source.AdminCommUrl;
+        MapUrl = source.MapUrl;
+        VoiceOnLogin = source.VoiceOnLogin;
+        NoCcodes = source.NoCcodes;
+        NoNonp = source.NoNonp;
+        StatusCmd = source.StatusCmd;
+        AllowUserInfo = source.AllowUserInfo;
+        DetectSplits = source.DetectSplits;
+        SplitWait = source.SplitWait;
+        DoBan = source.DoBan;
+        OkUrl = source.OkUrl;
+        SilentMode = source.SilentMode;
+        WriteQuestFile = source.WriteQuestFile;
+        QuestFilename = source.QuestFilename;
+        CaseMatters = source.CaseMatters;
+        NoScale = source.NoScale;
+        Owner = source.Owner;
+        OwnerAddOnly = source.OwnerAddOnly;
+        OwnerDelOnly = source.OwnerDelOnly;
+        SendUserList = source.SendUserList;
+        LimitPen = source.LimitPen;
+        MapX = source.MapX;
+        MapY = source.MapY;
+        ModesPerLine = source.ModesPerLine;
+        SelfClock = source.SelfClock;
+        AutoLogin = source.AutoLogin;
+        AdvertBan = source.AdvertBan;
+    }
 }

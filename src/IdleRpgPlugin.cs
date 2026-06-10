@@ -16,6 +16,7 @@ namespace Marv.Plugins.IdleRpg;
 /// </summary>
 public class IdleRpgPlugin : MarvPlugin
 {
+    private readonly IOptionsMonitor<IdleRpgConfig> _configMonitor;
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
     private readonly PlayerCommandHandlers _playerCommands;
@@ -31,10 +32,11 @@ public class IdleRpgPlugin : MarvPlugin
         IBot bot,
         IPluginActivator activator,
         ILoggerFactory loggerFactory,
-        IOptions<IdleRpgConfig> config)
+        IOptionsMonitor<IdleRpgConfig> configMonitor)
         : base(bot, activator, loggerFactory)
     {
-        _config = config.Value;
+        _configMonitor = configMonitor;
+        _config = configMonitor.CurrentValue;
 
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
         var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
@@ -56,7 +58,8 @@ public class IdleRpgPlugin : MarvPlugin
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, bot);
 
         _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine);
-        _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine);
+        _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine,
+            onRehash: () => _config.CopyFrom(_configMonitor.CurrentValue));
 
         _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine);
         _messagePenalty = new MessagePenaltyHandler(_state, _config, bot);

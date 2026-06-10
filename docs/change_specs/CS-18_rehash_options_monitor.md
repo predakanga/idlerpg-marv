@@ -1,8 +1,9 @@
-# CS-18: REHASH command — explicit config reload via IOptionsMonitor
+# CS-18: REHASH command — explicit config reload via IOptionsMonitor — COMPLETED
 
 **Severity:** Low
 **Perl ref:** lines 624-633
 **Depends on:** CS-14 (Marv v0.5.0 upgrade)
+**Status:** Completed
 
 ## Problem
 

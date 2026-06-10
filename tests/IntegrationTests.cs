@@ -29,8 +29,11 @@ public class IntegrationTests
 
         var bot = MockBot.Create("IdleBot");
 
+        var monitor = Substitute.For<IOptionsMonitor<IdleRpgConfig>>();
+        monitor.CurrentValue.Returns(config);
+
         return PluginTestHarness<IdleRpgPlugin>.Create(
-            services => services.AddSingleton<IOptions<IdleRpgConfig>>(Options.Create(config)),
+            services => services.AddSingleton(monitor),
             bot);
     }
 

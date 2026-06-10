@@ -22,7 +22,7 @@ Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
 | [CS-15](CS-15_ctcp_version_config.md) | CTCP VERSION via Marv config | Low | **Done** | CS-14 | #5 |
 | [CS-16](CS-16_clearq_real_impl.md) | CLEARQ — use real queue API | Medium | **Done** | CS-14 | — |
 | [CS-17](CS-17_info_stats.md) | INFO — add uptime, bytes, queue stats | Low | **Done** | CS-14 | #9 |
-| [CS-18](CS-18_rehash_options_monitor.md) | REHASH — live config reload | Low | Not started | CS-14 | — |
+| [CS-18](CS-18_rehash_options_monitor.md) | REHASH — explicit config reload | Low | **Done** | CS-14 | — |
 
 ## Dependency notes
 

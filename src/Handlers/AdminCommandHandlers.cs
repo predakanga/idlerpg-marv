@@ -20,15 +20,17 @@ public sealed class AdminCommandHandlers
     private readonly IBot _bot;
     private readonly EventEngine _events;
     private readonly CombatEngine _combat;
+    private readonly Action? _onRehash;
 
     /// <summary>Creates a new handler instance.</summary>
-    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat)
+    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat, Action? onRehash = null)
     {
         _state = state;
         _config = config;
         _bot = bot;
         _events = events;
         _combat = combat;
+        _onRehash = onRehash;
     }
 
     private Task Privmsg(string nick, string text, CancellationToken ct) =>
@@ -614,8 +616,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        // Config reload not directly supported in Marv's IOptions<T> model;
-        // acknowledge the command for compatibility.
+        _onRehash?.Invoke();
         await Privmsg(nick, "Reread config file.", ct);
     }
 }
