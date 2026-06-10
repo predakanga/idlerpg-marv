@@ -112,3 +112,8 @@ It's worth remembering that plugins are completely torn down and reloaded on dis
 **Date:** 2026-06-11
 **Prompt:**
 If CS-05 goes hand-in-hand with CS-06, you can implement that as well
+
+## Create architecture document
+**Date:** 2026-06-11
+**Prompt:**
+I'd like you to create an architecture document for the current codebase. Deliver it in docs/architecture.md. Only consider the current C# code, not the original Perl code.
