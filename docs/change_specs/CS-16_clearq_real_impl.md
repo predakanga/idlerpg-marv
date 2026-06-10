@@ -1,8 +1,9 @@
-# CS-16: CLEARQ command — use real queue API
+# CS-16: CLEARQ command — use real queue API — COMPLETED
 
 **Severity:** Medium
 **Perl ref:** lines 753-757
 **Depends on:** CS-14 (Marv v0.5.0 upgrade)
+**Status:** Completed
 
 ## Problem
 

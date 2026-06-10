@@ -210,4 +210,30 @@ public class AdminCommandHandlerTests
         await _bot.Received().SendMessageAsync("User",
             "You are not eligible to use TELEPORT.", Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Clearq_Admin_ClearsQueueAndNotifies()
+    {
+        var ctx = MakeCtx("Admin", "clearq");
+        await _handlers.HandleClearq(ctx, CancellationToken.None);
+
+        await _bot.Received().ClearOutboundQueueAsync(Arg.Any<CancellationToken>());
+        await _bot.Received().SendMessageAsync("#test",
+            Arg.Is<string>(s => s.Contains("Outgoing message queue cleared")),
+            Arg.Any<CancellationToken>());
+        await _bot.Received().SendMessageAsync("Admin",
+            "Outgoing message queue cleared.", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Clearq_NonAdmin_Rejected()
+    {
+        _state.Players["Regular"] = new Player { Name = "Regular", Nick = "User", Online = true };
+        var ctx = MakeCtx("User", "clearq");
+        await _handlers.HandleClearq(ctx, CancellationToken.None);
+
+        await _bot.DidNotReceive().ClearOutboundQueueAsync(Arg.Any<CancellationToken>());
+        await _bot.Received().SendMessageAsync("User",
+            "You do not have access to CLEARQ.", Arg.Any<CancellationToken>());
+    }
 }

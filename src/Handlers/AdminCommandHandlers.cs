@@ -452,8 +452,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        // Marv manages its own message queue; this is a no-op but we preserve
-        // the user-facing response for compatibility.
+        await _bot.ClearOutboundQueueAsync(ct);
         await ChanMsg($"Outgoing message queue cleared by {ctx.Sender.Hostmask}.", ct);
         await Privmsg(nick, "Outgoing message queue cleared.", ct);
     }
