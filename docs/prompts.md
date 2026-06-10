@@ -92,3 +92,23 @@ Okay, now implement CS-08 through CS-11
 **Date:** 2026-06-11
 **Prompt:**
 Marv has released a new version, 0.5.0, with some changes that are relevant to us. Can you read its changelog and prepare a batch of change specifications for the upgrade?
+
+## Implement all pending change specs except CS-05
+**Date:** 2026-06-11
+**Prompt:**
+Okay, go ahead and implement all pending change specs except CS-05
+
+## CS-18 approach correction
+**Date:** 2026-06-11
+**Prompt:**
+For CS-18, we don't want configuration to be instantly updated, that would be a change from the original behaviour. Instead, we should store both the IOptionsMonitor and .CurrentValue at startup, then copy the CurrentValue over our stored config when the rehash command is received
+
+## Plugin teardown on disconnect
+**Date:** 2026-06-11
+**Prompt:**
+It's worth remembering that plugins are completely torn down and reloaded on disconnect.
+
+## Include CS-05 with CS-06
+**Date:** 2026-06-11
+**Prompt:**
+If CS-05 goes hand-in-hand with CS-06, you can implement that as well
