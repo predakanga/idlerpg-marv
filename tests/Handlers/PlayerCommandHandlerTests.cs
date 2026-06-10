@@ -23,6 +23,13 @@ public class PlayerCommandHandlerTests
         self.Nick.Returns("IdleBot");
         _bot.Self.Returns(self);
 
+        var stats = Substitute.For<IBotStatistics>();
+        stats.Uptime.Returns(TimeSpan.FromSeconds(3661));
+        stats.BytesSent.Returns(12345L);
+        stats.BytesReceived.Returns(67890L);
+        _bot.Statistics.Returns(stats);
+        _bot.OutboundQueueCount.Returns(5);
+
         _config = new IdleRpgConfig { BotChan = "#test" };
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
         var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
@@ -275,6 +282,36 @@ public class PlayerCommandHandlerTests
 
         await _bot.Received().SendMessageAsync("TestNick",
             Arg.Is<string>(s => s.Contains(_config.HelpUrl)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Info_Admin_IncludesStatsFields()
+    {
+        _state.Players["AdminChar"] = new Player
+        {
+            Name = "AdminChar", Nick = "TestNick", Online = true, IsAdmin = true
+        };
+
+        var ctx = MakeCtx("info");
+        await _handlers.HandleInfo(ctx, CancellationToken.None);
+
+        await _bot.Received().SendMessageAsync("TestNick",
+            Arg.Is<string>(s =>
+                s.Contains("Outgoing queue: 5") &&
+                s.Contains("Bytes sent/received: 12345/67890") &&
+                s.Contains("Uptime:")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Info_NonAdmin_WithAllowUserInfo_NoStats()
+    {
+        var ctx = MakeCtx("info");
+        await _handlers.HandleInfo(ctx, CancellationToken.None);
+
+        await _bot.Received().SendMessageAsync("TestNick",
+            Arg.Is<string>(s => s.Contains("IRPG bot v3.3") && !s.Contains("Outgoing queue")),
             Arg.Any<CancellationToken>());
     }
 

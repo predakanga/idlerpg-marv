@@ -438,7 +438,18 @@ public sealed class PlayerCommandHandlers
                     .Where(p => p.IsAdmin && p.Online)
                     .Select(p => p.Nick));
 
-            await Privmsg(nick, $"{onlineCount} IRPG users online of {totalCount} total users. {_state.Registrations} accounts created since startup. PAUSE_MODE is {(_state.PauseMode ? 1 : 0)}, SILENT_MODE is {_state.SilentMode}. Admins online: {admins}.", ct);
+            var stats = _bot.Statistics;
+            var queueSize = _bot.OutboundQueueCount;
+            var uptime = DurationFormatter.Format((long)stats.Uptime.TotalSeconds);
+
+            await Privmsg(nick,
+                $"{onlineCount} IRPG users online of {totalCount} total users. " +
+                $"{_state.Registrations} accounts created since startup. " +
+                $"PAUSE_MODE is {(_state.PauseMode ? 1 : 0)}, SILENT_MODE is {_state.SilentMode}. " +
+                $"Admins online: {admins}. " +
+                $"Outgoing queue: {queueSize}. " +
+                $"Bytes sent/received: {stats.BytesSent}/{stats.BytesReceived}. " +
+                $"Uptime: {uptime}.", ct);
         }
     }
 

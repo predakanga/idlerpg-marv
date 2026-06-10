@@ -1,10 +1,11 @@
-# CS-17: INFO command — add uptime, bytes, and queue stats
+# CS-17: INFO command — add uptime, bytes, and queue stats — COMPLETED
 
 **Audit issue:** #9
 **Severity:** Low
 **Perl ref:** lines 934-955
 **Supersedes:** CS-13 (was blocked on Marv stats API)
 **Depends on:** CS-14 (Marv v0.5.0 upgrade)
+**Status:** Completed
 
 ## Problem
 
