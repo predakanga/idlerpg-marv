@@ -1,6 +1,7 @@
 using Marv.Core.Events;
 using Marv.Core.Platform;
 using Marv.Core.Plugin;
+using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
 
@@ -40,6 +41,8 @@ public sealed class ChannelEventHandlers
         if (nick == _bot.Self.Nick)
         {
             _state.LastTime = GameState.Now();
+            if (_state.PrevOnline.Count > 0)
+                await AutoLoginFromWho(ct);
             return;
         }
 
@@ -180,6 +183,64 @@ public sealed class ChannelEventHandlers
         }
 
         _state.OnChan.Remove(nick);
+    }
+
+    /// <summary>
+    /// Sends WHO #channel, matches replies against PrevOnline, auto-logs matched
+    /// players back in, batch-voices them, and reports the count.
+    /// </summary>
+    private async Task AutoLoginFromWho(CancellationToken ct)
+    {
+        var replies = await _bot.SendAndAwaitAsync(
+            new IrcMessage("WHO", [_config.BotChan]), ct);
+
+        var loggedIn = new List<string>();
+
+        foreach (var msg in replies)
+        {
+            // 352: RPL_WHOREPLY — params: botnick channel user host server nick flags :hopcount realname
+            if (msg.Command != "352" || msg.Parameters.Count < 6)
+                continue;
+
+            var user = msg.Parameters[2];
+            var host = msg.Parameters[3];
+            var whoNick = msg.Parameters[5];
+            var userHost = $"{user}@{host}";
+
+            if (!_state.PrevOnline.TryGetValue(userHost, out var charName))
+                continue;
+
+            if (!_state.Players.TryGetValue(charName, out var player))
+                continue;
+
+            player.Online = true;
+            player.Nick = whoNick;
+            player.UserHost = $"{whoNick}!{userHost}";
+            player.LastLogin = GameState.Now();
+            loggedIn.Add(whoNick);
+
+            if (_config.SendUserList)
+                await ChanMsg($"{charName}, the level {player.Level} {player.Class}, is now online from nickname {whoNick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
+        }
+
+        _state.PrevOnline.Clear();
+
+        if (loggedIn.Count == 0)
+            return;
+
+        // Batch voice
+        if (_config.VoiceOnLogin)
+        {
+            for (var i = 0; i < loggedIn.Count; i += _config.ModesPerLine)
+            {
+                var batch = loggedIn.Skip(i).Take(_config.ModesPerLine).ToList();
+                var modes = "+" + new string('v', batch.Count);
+                var parms = string.Join(" ", batch);
+                await _bot.SetModeAsync(_config.BotChan, modes, parms, ct);
+            }
+        }
+
+        await ChanMsg($"{loggedIn.Count} user{(loggedIn.Count != 1 ? "s" : "")} automatically logged in.", ct);
     }
 
     /// <summary>Checks if a quit message looks like a netsplit.</summary>

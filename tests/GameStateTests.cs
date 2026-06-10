@@ -113,4 +113,28 @@ public class GameStateTests
         Assert.True(now > 1700000000);
         Assert.True(now < 2000000000);
     }
+
+    [Fact]
+    public void SnapshotOnlinePlayers_BuildsPrevOnlineAndClearsOnline()
+    {
+        _state.Players["Hero"] = new Player
+        {
+            Name = "Hero", Nick = "HeroNick", Online = true,
+            UserHost = "HeroNick!user@hero.host",
+        };
+        _state.Players["Offline"] = new Player
+        {
+            Name = "Offline", Nick = "", Online = false,
+            UserHost = "old!user@old.host",
+        };
+        _state.OnChan["HeroNick"] = 123;
+
+        _state.SnapshotOnlinePlayers();
+
+        Assert.Single(_state.PrevOnline);
+        Assert.Equal("Hero", _state.PrevOnline["user@hero.host"]);
+        Assert.False(_state.Players["Hero"].Online);
+        Assert.Equal("", _state.Players["Hero"].Nick);
+        Assert.Empty(_state.OnChan);
+    }
 }

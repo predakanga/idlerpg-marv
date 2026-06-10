@@ -1,8 +1,9 @@
-# CS-05: Clear all Online flags on initial database load
+# CS-05: Clear all Online flags on initial database load — COMPLETED
 
 **Audit issue:** #15
 **Severity:** HIGH
 **Perl ref:** line 1797
+**Status:** Completed
 
 ## Problem
 

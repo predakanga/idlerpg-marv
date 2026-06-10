@@ -71,6 +71,10 @@ public class IdleRpgPlugin : MarvPlugin
         if (File.Exists(_config.ItemDbFile))
             _state.MapItems = ItemDatabase.Load(_config.ItemDbFile, GameState.Now());
 
+        // Snapshot players that were online in the previous session for WHO-based
+        // auto-login on reconnect, then clear their online flags.
+        _state.SnapshotOnlinePlayers();
+
         // Load event texts
         eventEngine.LoadEvents();
         questEngine.LoadQuests();

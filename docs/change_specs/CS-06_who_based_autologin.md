@@ -1,8 +1,9 @@
-# CS-06: Auto-login on reconnect
+# CS-06: Auto-login on reconnect — COMPLETED
 
 **Audit issues:** #2, #4
 **Severity:** Medium
 **Perl ref:** lines 380-411 (315 end-of-WHO), 415-425 (352 WHO reply)
+**Status:** Completed
 
 ## Problem
 

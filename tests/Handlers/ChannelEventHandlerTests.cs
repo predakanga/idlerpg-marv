@@ -264,4 +264,135 @@ public class ChannelEventHandlerTests
         Assert.Empty(_state.Splits);
         Assert.True(_state.Players["Hero"].Next > 5000);
     }
+
+    [Fact]
+    public async Task HandleJoin_BotSelf_WhoAutoLogin_MatchesPrevOnline()
+    {
+        _state.Players["Hero"] = new Player
+        {
+            Name = "Hero", Nick = "", Online = false,
+            UserHost = "", Level = 5, Class = "Mage", Next = 5000,
+        };
+        _state.PrevOnline["user@hero.host"] = "Hero";
+
+        _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
+            [
+                new IrcMessage(null, null, "352",
+                    ["IdleBot", "#test", "user", "hero.host", "irc.server", "HeroNick", "H", "0 realname"]),
+                new IrcMessage(null, null, "315",
+                    ["IdleBot", "#test", "End of WHO list"]),
+            ]));
+
+        var evt = new UserJoinedEvent
+        {
+            RawMessage = new IrcMessage("JOIN", []),
+            User = MakeUser("IdleBot", "IdleBot!bot@bot.host"),
+            Channel = MakeChannel("#test"),
+        };
+
+        await _handler.HandleJoin(evt, CancellationToken.None);
+
+        Assert.True(_state.Players["Hero"].Online);
+        Assert.Equal("HeroNick", _state.Players["Hero"].Nick);
+        Assert.Equal("HeroNick!user@hero.host", _state.Players["Hero"].UserHost);
+        Assert.Empty(_state.PrevOnline);
+
+        await _bot.Received().SetModeAsync("#test", "+v", "HeroNick", Arg.Any<CancellationToken>());
+        await _bot.Received().SendMessageAsync("#test",
+            Arg.Is<string>(s => s.Contains("1 user automatically logged in")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandleJoin_BotSelf_WhoAutoLogin_NoMatchesNoPrevOnline()
+    {
+        var evt = new UserJoinedEvent
+        {
+            RawMessage = new IrcMessage("JOIN", []),
+            User = MakeUser("IdleBot", "IdleBot!bot@bot.host"),
+            Channel = MakeChannel("#test"),
+        };
+
+        await _handler.HandleJoin(evt, CancellationToken.None);
+
+        // No PrevOnline entries, so no WHO should be sent
+        await _bot.DidNotReceive().SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandleJoin_BotSelf_WhoAutoLogin_BatchesVoice()
+    {
+        _config.ModesPerLine = 2;
+
+        _state.Players["Hero1"] = new Player { Name = "Hero1", Level = 1, Class = "A", Next = 100 };
+        _state.Players["Hero2"] = new Player { Name = "Hero2", Level = 2, Class = "B", Next = 200 };
+        _state.Players["Hero3"] = new Player { Name = "Hero3", Level = 3, Class = "C", Next = 300 };
+        _state.PrevOnline["u1@h1"] = "Hero1";
+        _state.PrevOnline["u2@h2"] = "Hero2";
+        _state.PrevOnline["u3@h3"] = "Hero3";
+
+        _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
+            [
+                new IrcMessage(null, null, "352", ["IdleBot", "#test", "u1", "h1", "srv", "Nick1", "H", "0 r"]),
+                new IrcMessage(null, null, "352", ["IdleBot", "#test", "u2", "h2", "srv", "Nick2", "H", "0 r"]),
+                new IrcMessage(null, null, "352", ["IdleBot", "#test", "u3", "h3", "srv", "Nick3", "H", "0 r"]),
+                new IrcMessage(null, null, "315", ["IdleBot", "#test", "End of WHO list"]),
+            ]));
+
+        var evt = new UserJoinedEvent
+        {
+            RawMessage = new IrcMessage("JOIN", []),
+            User = MakeUser("IdleBot", "IdleBot!bot@bot.host"),
+            Channel = MakeChannel("#test"),
+        };
+
+        await _handler.HandleJoin(evt, CancellationToken.None);
+
+        Assert.True(_state.Players["Hero1"].Online);
+        Assert.True(_state.Players["Hero2"].Online);
+        Assert.True(_state.Players["Hero3"].Online);
+
+        // Should batch into 2 MODE calls: +vv Nick1 Nick2, +v Nick3
+        await _bot.Received(2).SetModeAsync("#test", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _bot.Received().SendMessageAsync("#test",
+            Arg.Is<string>(s => s.Contains("3 users automatically logged in")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandleJoin_BotSelf_WhoAutoLogin_UnmatchedUsersIgnored()
+    {
+        _state.Players["Hero"] = new Player
+        {
+            Name = "Hero", Nick = "", Online = false,
+            Level = 5, Class = "Mage", Next = 5000,
+        };
+        _state.PrevOnline["user@hero.host"] = "Hero";
+
+        _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
+            [
+                new IrcMessage(null, null, "352",
+                    ["IdleBot", "#test", "other", "other.host", "srv", "OtherNick", "H", "0 r"]),
+                new IrcMessage(null, null, "315",
+                    ["IdleBot", "#test", "End of WHO list"]),
+            ]));
+
+        var evt = new UserJoinedEvent
+        {
+            RawMessage = new IrcMessage("JOIN", []),
+            User = MakeUser("IdleBot", "IdleBot!bot@bot.host"),
+            Channel = MakeChannel("#test"),
+        };
+
+        await _handler.HandleJoin(evt, CancellationToken.None);
+
+        Assert.False(_state.Players["Hero"].Online);
+        Assert.Empty(_state.PrevOnline);
+
+        // No voice or count message when nobody matched
+        await _bot.DidNotReceive().SetModeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
 }

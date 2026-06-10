@@ -24,6 +24,13 @@ public sealed class GameState
     /// <summary>Netsplit tracking: nick!user@host -> (time, account name).</summary>
     public Dictionary<string, (long Time, string Account)> Splits { get; } = [];
 
+    /// <summary>
+    /// Pre-disconnect snapshot: user@host -> character name, for auto-login
+    /// on reconnect. Populated by <see cref="SnapshotOnlinePlayers"/> and
+    /// consumed/cleared after WHO-based matching on reconnect.
+    /// </summary>
+    public Dictionary<string, string> PrevOnline { get; } = [];
+
     /// <summary>Pause mode: when true, database writes are suppressed.</summary>
     public bool PauseMode { get; set; }
 
@@ -94,5 +101,28 @@ public sealed class GameState
         if (username is null || !Players.TryGetValue(username, out var player))
             return false;
         return player.IsAdmin;
+    }
+
+    /// <summary>
+    /// Builds a snapshot of all online players' user@host into <see cref="PrevOnline"/>
+    /// and marks them offline. Called at startup from the loaded database so that
+    /// WHO-based auto-login can match them on reconnect. Because Marv tears down
+    /// and reloads plugins on disconnect, the persisted online flags in the database
+    /// file serve as the previous session's state.
+    /// </summary>
+    public void SnapshotOnlinePlayers()
+    {
+        PrevOnline.Clear();
+        foreach (var (name, player) in Players)
+        {
+            if (!player.Online) continue;
+
+            var atIndex = player.UserHost.IndexOf('!');
+            var userHost = atIndex >= 0 ? player.UserHost[(atIndex + 1)..] : player.UserHost;
+            PrevOnline[userHost] = name;
+            player.Online = false;
+            player.Nick = "";
+        }
+        OnChan.Clear();
     }
 }
