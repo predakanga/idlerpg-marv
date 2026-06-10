@@ -87,3 +87,8 @@ Note CS-12 as being rejected in favour of allowing the version response to be ov
 **Date:** 2026-06-10
 **Prompt:**
 Okay, now implement CS-08 through CS-11
+
+## Prepare change specs for Marv v0.5.0 upgrade
+**Date:** 2026-06-11
+**Prompt:**
+Marv has released a new version, 0.5.0, with some changes that are relevant to us. Can you read its changelog and prepare a batch of change specifications for the upgrade?
