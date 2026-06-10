@@ -23,12 +23,12 @@ The C# `MessagePenaltyHandler`:
 1. In `HandleChannelMessage`, before banning, check if the URL matches any
    entry in `_config.OkUrl`. If the message text contains any OkUrl string,
    skip the ban.
-2. Add a ban count check: if `_state.Bans.Count >= 12`, skip banning.
+2. The Perl 12-ban cap is intentionally removed — bans are cleaned up
+   hourly by the game clock anyway.
 3. The `https:` and `www.` checks in `ContainsUrl` are intentional
    improvements over the Perl original — no change needed there.
 
 ### Tests
 
 - URL matching an OkUrl entry: no ban.
-- Ban count at 12: no further bans added.
-- URL not matching OkUrl and ban count < 12: ban applied.
+- URL not matching any OkUrl entry: ban applied.

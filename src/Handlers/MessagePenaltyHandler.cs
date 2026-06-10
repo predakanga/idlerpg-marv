@@ -33,7 +33,8 @@ public sealed class MessagePenaltyHandler
         if (_config.AdvertBan &&
             _state.OnChan.TryGetValue(nick, out var joinTime) &&
             GameState.Now() - joinTime < 90 &&
-            ContainsUrl(evt.Text))
+            ContainsUrl(evt.Text) &&
+            !IsWhitelistedUrl(evt.Text))
         {
             var banMask = $"*!*@{GetHost(evt.Sender.Hostmask)}";
             await _bot.KickAsync(_config.BotChan, nick, "No advertising.", ct);
@@ -61,6 +62,9 @@ public sealed class MessagePenaltyHandler
         var pen = _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Message, messageLength);
         await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for talking in the channel.", ct);
     }
+
+    private bool IsWhitelistedUrl(string text) =>
+        _config.OkUrl.Any(ok => text.Contains(ok, StringComparison.OrdinalIgnoreCase));
 
     private static bool ContainsUrl(string text) =>
         text.Contains("http://", StringComparison.OrdinalIgnoreCase) ||

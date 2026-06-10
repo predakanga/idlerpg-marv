@@ -11,7 +11,7 @@ Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
 | [CS-04](CS-04_map_item_pickup.md) | Players must pick up items from the map | HIGH | Done | None | #13, #16 |
 | [CS-05](CS-05_clear_online_on_load.md) | Clear Online flags on initial load | HIGH | Not started | None | #15 |
 | [CS-06](CS-06_who_based_autologin.md) | Auto-login on reconnect | Medium | Not started | Marv userhost-in-names or SendAndAwaitAsync fallback | #2, #4 |
-| [CS-07](CS-07_adban_okurl_and_limit.md) | Ad ban OkUrl whitelist and ban limit | Medium | Not started | None | #12 |
+| [CS-07](CS-07_adban_okurl_and_limit.md) | Ad ban OkUrl whitelist | Medium | Done | None | #12 |
 | [CS-08](CS-08_rpitembase_config.md) | Add `RpItemBase` config for item degradation | Medium | Not started | None | #14 |
 | [CS-09](CS-09_modifier_log.md) | Implement modifier log (`clog`) writing | Medium | Not started | None | #18 |
 | [CS-10](CS-10_move_old_position.md) | MOVE command show old position | Low | Not started | None | #10 |

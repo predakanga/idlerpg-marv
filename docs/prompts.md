@@ -65,3 +65,15 @@ Regarding CS-01, make a note that Hog stands for HandOfGod and should be renamed
 **Date:** 2026-06-10
 **Prompt:**
 Okay, go ahead and implement CS-01 to CS-04
+
+## CS-06 approach discussion
+**Date:** 2026-06-10
+**Prompt:**
+That's a tricky one, it depends on the capabilities of the IRC server. If the server supports labelled responses, SendAndAwaitAsync is the best option. If the userhost-in-names capability is available, then no command is needed at all.
+Unless you have any other suggestions, I'd recommend making a note to improve SendAndAwaitAsync upstream to handle fallback when the capability isn't available.
+
+## CS-07 notes and implementation
+**Date:** 2026-06-10
+**Prompt:**
+Regarding CS-07, note that the HTTPS and www additions are intentional
+Also remove the 12 ban cap, then implement the rest of CS-07
