@@ -1,10 +1,11 @@
-# CS-15: Configure CTCP VERSION response via Marv
+# CS-15: Configure CTCP VERSION response via Marv — COMPLETED
 
 **Audit issue:** #5
 **Severity:** Low
 **Perl ref:** lines 426-430
 **Supersedes:** CS-12 (rejected — awaited upstream support)
 **Depends on:** CS-14 (Marv v0.5.0 upgrade)
+**Status:** Completed
 
 ## Problem
 

@@ -13,8 +13,5 @@ The C# port does not handle CTCP VERSION at all.
 ## Decision
 
 Rejected in favour of allowing the CTCP VERSION response to be configured
-upstream in Marv. The framework should handle VERSION replies with a
-configurable version string, rather than individual plugins implementing
-their own CTCP handlers.
-
-See `docs/marv-api-gaps.md` for the upstream feature request.
+upstream in Marv. As of Marv v0.5.0, the `CtcpVersionResponse` config
+property handles this automatically. See CS-15 for the config-only solution.
