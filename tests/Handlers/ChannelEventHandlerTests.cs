@@ -41,6 +41,7 @@ public class ChannelEventHandlerTests
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
+            ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };
 

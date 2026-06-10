@@ -47,6 +47,12 @@ public sealed class EventEngine
             ? Task.CompletedTask
             : _bot.SendMessageAsync(_config.BotChan, text, ct);
 
+    private Task LoggedChanMsg(string text, CancellationToken ct)
+    {
+        _state.ModLog.Append(text);
+        return ChanMsg(text, ct);
+    }
+
     private Task Notice(string nick, string text, CancellationToken ct) =>
         _bot.SendNoticeAsync(nick, text, ct);
 
@@ -62,12 +68,12 @@ public sealed class EventEngine
 
         if (win)
         {
-            await ChanMsg($"Verily I say unto thee, the Heavens have burst forth, and the blessed hand of God carried {player.Name} {DurationFormatter.Format(time)} toward level {player.Level + 1}.", ct);
+            await LoggedChanMsg($"Verily I say unto thee, the Heavens have burst forth, and the blessed hand of God carried {player.Name} {DurationFormatter.Format(time)} toward level {player.Level + 1}.", ct);
             player.Next -= time;
         }
         else
         {
-            await ChanMsg($"Thereupon He stretched out His little finger among them and consumed {player.Name} with fire, slowing the heathen {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
+            await LoggedChanMsg($"Thereupon He stretched out His little finger among them and consumed {player.Name} with fire, slowing the heathen {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
             player.Next += time;
         }
 
@@ -90,7 +96,7 @@ public sealed class EventEngine
         {
             var time = (long)((5 + _state.Rng.Next(8)) / 100.0 * player.Next);
             var text = PickRandom(_calamityTexts) ?? "experienced a terrible calamity";
-            await ChanMsg($"{player.Name} {text}. This terrible calamity has slowed them {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
+            await LoggedChanMsg($"{player.Name} {text}. This terrible calamity has slowed them {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
             player.Next += time;
             await ChanMsg($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
         }
@@ -112,7 +118,7 @@ public sealed class EventEngine
             _ => $"{player.Name} burned a hole through his leggings while ironing them! {player.Name}'s {typeName} loses 10% of its effectiveness.",
         };
 
-        await ChanMsg(msg, ct);
+        await LoggedChanMsg(msg, ct);
 
         var current = player.Items[slot];
         player.Items[slot] = new ItemLevel((int)(current.Level * 0.9), current.Tag);
@@ -134,7 +140,7 @@ public sealed class EventEngine
         {
             var time = (long)((5 + _state.Rng.Next(8)) / 100.0 * player.Next);
             var text = PickRandom(_godsendTexts) ?? "experienced a wondrous godsend";
-            await ChanMsg($"{player.Name} {text}! This wondrous godsend has accelerated them {DurationFormatter.Format(time)} towards level {player.Level + 1}.", ct);
+            await LoggedChanMsg($"{player.Name} {text}! This wondrous godsend has accelerated them {DurationFormatter.Format(time)} towards level {player.Level + 1}.", ct);
             player.Next -= time;
             await ChanMsg($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
         }
@@ -156,7 +162,7 @@ public sealed class EventEngine
             _ => $"The local wizard imbued {player.Name}'s pants with a Spirit of Fortitude! {player.Name}'s {typeName} gains 10% effectiveness.",
         };
 
-        await ChanMsg(msg, ct);
+        await LoggedChanMsg(msg, ct);
 
         var current = player.Items[slot];
         player.Items[slot] = new ItemLevel((int)(current.Level * 1.1), current.Tag);
@@ -174,7 +180,7 @@ public sealed class EventEngine
             good.RemoveAt(_state.Rng.Next(good.Count));
 
         var gain = 5 + _state.Rng.Next(8);
-        await ChanMsg($"{good[0].Name} and {good[1].Name} have not let the iniquities of evil men poison them. Together have they prayed to their god, and it is his light that now shines upon them. {gain}% of their time is removed from their clocks.", ct);
+        await LoggedChanMsg($"{good[0].Name} and {good[1].Name} have not let the iniquities of evil men poison them. Together have they prayed to their god, and it is his light that now shines upon them. {gain}% of their time is removed from their clocks.", ct);
 
         good[0].Next = (long)(good[0].Next * (1 - gain / 100.0));
         good[1].Next = (long)(good[1].Next * (1 - gain / 100.0));
@@ -209,7 +215,7 @@ public sealed class EventEngine
                 var temp = me.Items[slot];
                 me.Items[slot] = target.Items[slot];
                 target.Items[slot] = temp;
-                await ChanMsg($"{me.Name} stole {target.Name}'s level {me.Items[slot].Level} {typeName} while they were sleeping! {me.Name} leaves his old level {target.Items[slot].Level} {typeName} behind, which {target.Name} then takes.", ct);
+                await LoggedChanMsg($"{me.Name} stole {target.Name}'s level {me.Items[slot].Level} {typeName} while they were sleeping! {me.Name} leaves his old level {target.Items[slot].Level} {typeName} behind, which {target.Name} then takes.", ct);
             }
             else
             {
@@ -220,7 +226,7 @@ public sealed class EventEngine
         {
             var gain = 1 + _state.Rng.Next(5);
             var penalty = (long)(me.Next * (gain / 100.0));
-            await ChanMsg($"{me.Name} is forsaken by his evil god. {DurationFormatter.Format(penalty)} is added to his clock.", ct);
+            await LoggedChanMsg($"{me.Name} is forsaken by his evil god. {DurationFormatter.Format(penalty)} is added to his clock.", ct);
             me.Next = (long)(me.Next * (1 + gain / 100.0));
             await ChanMsg($"{me.Name} reaches next level in {DurationFormatter.Format(me.Next)}.", ct);
         }
@@ -289,7 +295,7 @@ public sealed class EventEngine
         else
             msg = $"The war between the four parts of the realm {winnerText}{loserText}.{neutralText}";
 
-        await ChanMsg(msg, ct);
+        await LoggedChanMsg(msg, ct);
 
         foreach (var p in online)
         {

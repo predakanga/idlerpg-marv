@@ -527,9 +527,11 @@ public sealed class AdminCommandHandlers
             return;
         }
 
+        var oldX = player.X;
+        var oldY = player.Y;
         player.X = x;
         player.Y = y;
-        await Privmsg(nick, $"{ctx.Args[0]} moved to [{x},{y}].", ct);
+        await Privmsg(nick, $"{ctx.Args[0]} moved from [{oldX},{oldY}] to [{x},{y}].", ct);
     }
 
     /// <summary>Handles the PIT command (force two players to fight).</summary>

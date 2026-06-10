@@ -15,6 +15,9 @@ public sealed class IdleRpgConfig
     /// <summary>Base time in seconds to reach level 1 (default 600 = 10 minutes).</summary>
     public int RpBase { get; set; } = 600;
 
+    /// <summary>Base time in seconds for item degradation on the map (default 600).</summary>
+    public int RpItemBase { get; set; } = 600;
+
     /// <summary>
     /// Exponential step for leveling: time to next level = <see cref="RpBase"/> * (<see cref="RpStep"/> ^ level).
     /// </summary>

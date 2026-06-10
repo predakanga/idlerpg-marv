@@ -57,6 +57,12 @@ public sealed class QuestEngine
             ? Task.CompletedTask
             : _bot.SendMessageAsync(_config.BotChan, text, ct);
 
+    private Task LoggedChanMsg(string text, CancellationToken ct)
+    {
+        _state.ModLog.Append(text);
+        return ChanMsg(text, ct);
+    }
+
     /// <summary>
     /// Attempts to start a new quest. Requires 4+ eligible players
     /// (level 40+, online 10+ hours).
@@ -121,7 +127,7 @@ public sealed class QuestEngine
             return;
 
         var questers = $"{quest.Questers[0]}, {quest.Questers[1]}, {quest.Questers[2]}, and {quest.Questers[3]}";
-        await ChanMsg($"{questers} have blessed the realm by completing their quest! 25% of their burden is eliminated.", ct);
+        await LoggedChanMsg($"{questers} have blessed the realm by completing their quest! 25% of their burden is eliminated.", ct);
 
         foreach (var q in quest.Questers)
         {
@@ -142,7 +148,7 @@ public sealed class QuestEngine
         var quest = _state.Quest;
         if (!quest.Questers.Contains(username)) return;
 
-        await ChanMsg($"{username}'s prudence and self-regard has brought the wrath of the gods upon the realm. All your great wickedness makes you as it were heavy with lead, and to tend downwards with great weight and pressure towards hell. Therefore have you drawn yourselves 15 steps closer to that gaping maw.", ct);
+        await LoggedChanMsg($"{username}'s prudence and self-regard has brought the wrath of the gods upon the realm. All your great wickedness makes you as it were heavy with lead, and to tend downwards with great weight and pressure towards hell. Therefore have you drawn yourselves 15 steps closer to that gaping maw.", ct);
 
         foreach (var (_, player) in _state.Players)
         {

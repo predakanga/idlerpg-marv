@@ -77,3 +77,13 @@ Unless you have any other suggestions, I'd recommend making a note to improve Se
 **Prompt:**
 Regarding CS-07, note that the HTTPS and www additions are intentional
 Also remove the 12 ban cap, then implement the rest of CS-07
+
+## CS-12 rejection
+**Date:** 2026-06-10
+**Prompt:**
+Note CS-12 as being rejected in favour of allowing the version response to be overwritten upstream
+
+## Implement CS-08 through CS-11
+**Date:** 2026-06-10
+**Prompt:**
+Okay, now implement CS-08 through CS-11

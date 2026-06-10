@@ -30,6 +30,12 @@ public sealed class MovementEngine
             ? Task.CompletedTask
             : _bot.SendMessageAsync(_config.BotChan, text, ct);
 
+    private Task LoggedChanMsg(string text, CancellationToken ct)
+    {
+        _state.ModLog.Append(text);
+        return ChanMsg(text, ct);
+    }
+
     /// <summary>
     /// Moves all online players, handles quest movement, and triggers
     /// collision fights. Called once per tick, runs self_clock iterations.
@@ -110,7 +116,7 @@ public sealed class MovementEngine
         else if (quest.Stage == 2 && allReached)
         {
             var qNames = quest.Questers;
-            await ChanMsg($"{qNames[0]}, {qNames[1]}, {qNames[2]}, and {qNames[3]} have completed their journey! 25% of their burden is eliminated.", ct);
+            await LoggedChanMsg($"{qNames[0]}, {qNames[1]}, {qNames[2]}, and {qNames[3]} have completed their journey! 25% of their burden is eliminated.", ct);
 
             foreach (var q in qNames)
             {

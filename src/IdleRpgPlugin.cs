@@ -45,6 +45,7 @@ public class IdleRpgPlugin : MarvPlugin
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
+            ModLog = new ModifierLog(_config.ModsFile),
             SilentMode = _config.SilentMode,
             PrimNick = bot.Self.Nick,
         };

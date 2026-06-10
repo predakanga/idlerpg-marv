@@ -43,24 +43,24 @@ public sealed class MessagePenaltyHandler
             return;
         }
 
-        await ApplyMessagePenalty(nick, evt.Text.Length, ct);
+        await ApplyMessagePenalty(nick, evt.Text.Length, "privmsg", ct);
     }
 
     /// <summary>Handles a channel NOTICE.</summary>
     public async Task HandleChannelNotice(NoticeEvent evt, CancellationToken ct)
     {
         if (evt.IsDirect) return;
-        await ApplyMessagePenalty(evt.Sender.Nick, evt.Text.Length, ct);
+        await ApplyMessagePenalty(evt.Sender.Nick, evt.Text.Length, "notice", ct);
     }
 
-    private async Task ApplyMessagePenalty(string nick, int messageLength, CancellationToken ct)
+    private async Task ApplyMessagePenalty(string nick, int messageLength, string penaltyType, CancellationToken ct)
     {
         var username = _state.FindUser(nick);
         if (username is null) return;
 
         var player = _state.Players[username];
         var pen = _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Message, messageLength);
-        await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for talking in the channel.", ct);
+        await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for {penaltyType}.", ct);
     }
 
     private bool IsWhitelistedUrl(string text) =>

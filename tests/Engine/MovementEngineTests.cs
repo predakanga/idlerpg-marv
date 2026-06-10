@@ -30,6 +30,7 @@ public class MovementEngineTests
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
+            ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
             LastTime = 100,
         };

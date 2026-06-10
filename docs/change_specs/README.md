@@ -12,10 +12,10 @@ Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
 | [CS-05](CS-05_clear_online_on_load.md) | Clear Online flags on initial load | HIGH | Not started | None | #15 |
 | [CS-06](CS-06_who_based_autologin.md) | Auto-login on reconnect | Medium | Not started | Marv userhost-in-names or SendAndAwaitAsync fallback | #2, #4 |
 | [CS-07](CS-07_adban_okurl_and_limit.md) | Ad ban OkUrl whitelist | Medium | Done | None | #12 |
-| [CS-08](CS-08_rpitembase_config.md) | Add `RpItemBase` config for item degradation | Medium | Not started | None | #14 |
-| [CS-09](CS-09_modifier_log.md) | Implement modifier log (`clog`) writing | Medium | Not started | None | #18 |
-| [CS-10](CS-10_move_old_position.md) | MOVE command show old position | Low | Not started | None | #10 |
-| [CS-11](CS-11_penalty_notice_text.md) | Penalty notice distinguish privmsg vs notice | Low | Not started | None | #19 |
+| [CS-08](CS-08_rpitembase_config.md) | Add `RpItemBase` config for item degradation | Medium | Done | None | #14 |
+| [CS-09](CS-09_modifier_log.md) | Implement modifier log (`clog`) writing | Medium | Done | None | #18 |
+| [CS-10](CS-10_move_old_position.md) | MOVE command show old position | Low | Done | None | #10 |
+| [CS-11](CS-11_penalty_notice_text.md) | Penalty notice distinguish privmsg vs notice | Low | Done | None | #19 |
 | [CS-12](CS-12_ctcp_version.md) | Respond to CTCP VERSION | Low | Rejected | Upstream: configurable VERSION response in Marv | #5 |
 | [CS-13](CS-13_info_missing_fields.md) | INFO command missing admin stats | Low | Not started | Marv stats API (bytes, queue) | #9 |
 

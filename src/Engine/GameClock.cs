@@ -223,7 +223,7 @@ public sealed class GameClock
             for (var i = items.Count - 1; i >= 0; i--)
             {
                 var item = items[i];
-                var ttl = (long)(_config.RpBase * _state.LevelCalc.Ttl(item.Level.Level) / 600.0);
+                var ttl = (long)(_config.RpItemBase * _state.LevelCalc.Ttl(item.Level.Level) / 600.0);
                 if (ttl <= 0) ttl = 1;
 
                 if (item.LastTime + ttl <= curTime)

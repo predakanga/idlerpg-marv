@@ -19,6 +19,7 @@ public class GameStateTests
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
+            ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };
     }
