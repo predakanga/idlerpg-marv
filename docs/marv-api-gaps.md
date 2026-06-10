@@ -33,6 +33,13 @@ Marv's `IOptions<T>` binding is read-once at startup. **Suggested:**
 Use `IOptionsMonitor<T>` or `IOptionsSnapshot<T>` to support config
 reload without restart.
 
+### Configurable CTCP VERSION response
+Marv should handle CTCP VERSION replies at the framework level with a
+configurable version string, rather than requiring each plugin to
+implement its own CTCP handler. **Suggested:** Add a `VersionString`
+property to bot configuration; Marv replies to `\x01VERSION\x01`
+automatically using that value (or a sensible default).
+
 ### `SendAndAwaitAsync` should fall back when `labeled-response` is unavailable
 `SendAndAwaitAsync` relies on IRCv3 `labeled-response` to correlate
 request/reply pairs. When the server doesn't support this capability,

@@ -16,7 +16,7 @@ Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
 | [CS-09](CS-09_modifier_log.md) | Implement modifier log (`clog`) writing | Medium | Not started | None | #18 |
 | [CS-10](CS-10_move_old_position.md) | MOVE command show old position | Low | Not started | None | #10 |
 | [CS-11](CS-11_penalty_notice_text.md) | Penalty notice distinguish privmsg vs notice | Low | Not started | None | #19 |
-| [CS-12](CS-12_ctcp_version.md) | Respond to CTCP VERSION | Low | Not started | Marv CTCP event support | #5 |
+| [CS-12](CS-12_ctcp_version.md) | Respond to CTCP VERSION | Low | Rejected | Upstream: configurable VERSION response in Marv | #5 |
 | [CS-13](CS-13_info_missing_fields.md) | INFO command missing admin stats | Low | Not started | Marv stats API (bytes, queue) | #9 |
 
 ## Dependency notes

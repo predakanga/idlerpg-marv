@@ -3,19 +3,18 @@
 **Audit issue:** #5
 **Severity:** Low
 **Perl ref:** lines 426-432
+**Status:** Rejected
 
 ## Problem
 
 The Perl bot responds to `\1VERSION\1` CTCP requests with version info.
 The C# port does not handle CTCP VERSION at all.
 
-## Required changes
+## Decision
 
-### Handler
+Rejected in favour of allowing the CTCP VERSION response to be configured
+upstream in Marv. The framework should handle VERSION replies with a
+configurable version string, rather than individual plugins implementing
+their own CTCP handlers.
 
-Add a CTCP VERSION handler (either in `IdleRpgPlugin` or a new handler)
-that responds with a NOTICE containing `\x01VERSION IdleRPG C# port\x01`
-(or similar version string).
-
-This depends on Marv exposing CTCP events. If it does not, log in
-`docs/marv-api-gaps.md`.
+See `docs/marv-api-gaps.md` for the upstream feature request.
