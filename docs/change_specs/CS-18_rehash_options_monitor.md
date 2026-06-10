@@ -1,4 +1,4 @@
-# CS-18: REHASH command — live config reload via IOptionsMonitor
+# CS-18: REHASH command — explicit config reload via IOptionsMonitor
 
 **Severity:** Low
 **Perl ref:** lines 624-633
@@ -20,47 +20,65 @@ sub rehash {
 }
 ```
 
-The Perl bot re-reads the config file and applies changes immediately.
+The Perl bot re-reads the config file only when an admin explicitly issues
+REHASH — config changes on disk have no effect until then.
 
 ## Approach
 
-With `reloadOnChange: true`, editing the JSON config file already triggers
-reload automatically. The REHASH command should:
+To match Perl's explicit-reload semantics, the plugin should **not** switch to
+reading `IOptionsMonitor<T>.CurrentValue` live. Instead:
 
-1. Switch from `IOptions<IdleRpgConfig>` to `IOptionsMonitor<IdleRpgConfig>`
-   so the plugin always sees current config values.
-2. The REHASH command itself becomes a confirmation that config is live — the
-   actual reload is automatic. Optionally, REHASH could force a file-touch to
-   trigger the reload watcher, but this is likely unnecessary.
+1. Accept `IOptionsMonitor<IdleRpgConfig>` in the constructor.
+2. Snapshot `.CurrentValue` into the existing `IdleRpgConfig` field at startup
+   (same behavior as today's `IOptions<T>.Value`).
+3. On REHASH, copy `.CurrentValue` over the stored config snapshot so
+   subsequent code sees the updated values.
+
+This keeps config stable between REHASH calls, matching the original behavior
+where editing the config file does nothing until the admin explicitly reloads.
 
 ## Required changes
 
 ### `src/IdleRpgPlugin.cs`
 
-Change the constructor to accept `IOptionsMonitor<IdleRpgConfig>` instead of
-`IOptions<IdleRpgConfig>`. Access config via `.CurrentValue` instead of
-`.Value`.
+Change the constructor parameter from `IOptions<IdleRpgConfig>` to
+`IOptionsMonitor<IdleRpgConfig>`. Store both the monitor and a mutable config
+field:
 
-### All config consumers
+```csharp
+private readonly IOptionsMonitor<IdleRpgConfig> _configMonitor;
+private IdleRpgConfig _config;
 
-Any class that receives `IdleRpgConfig` directly (injected from
-`IOptions<T>.Value` in the plugin constructor) will need to either:
-- Receive `IOptionsMonitor<IdleRpgConfig>` and read `.CurrentValue`, or
-- Continue receiving the config object but accept that it won't update
-  until the next access through the monitor.
+// In constructor:
+_configMonitor = configMonitor;
+_config = configMonitor.CurrentValue;
+```
 
-Audit all config consumers to determine the best approach. Config values used
-in tight loops (e.g., `RpBase` in `GameClock`) should read `.CurrentValue`
-lazily rather than caching the config object.
+All existing code that reads `_config` continues to work unchanged — it sees
+the startup snapshot until REHASH is called.
 
 ### `src/Handlers/AdminCommandHandlers.cs` — `HandleRehash`
 
-Remove the stub comment. The response message stays the same. Optionally log
-a confirmation that the config was reloaded.
+Replace the stub with a call back to the plugin (or a delegate/action) that
+copies the latest config:
+
+```csharp
+_config = _configMonitor.CurrentValue;
+```
+
+The response message stays the same: `"Reread config file."`.
+
+### All config consumers
+
+No changes needed. Handler classes and engines already receive
+`IdleRpgConfig` by reference from the plugin. As long as the plugin's
+`_config` field is the single source of truth passed to all consumers, the
+REHASH update propagates naturally. Audit to confirm no consumer caches a
+private copy of individual config values at construction time.
 
 ### Tests
 
-- Verify that changing config values on the monitor updates the plugin's
-  behavior.
+- Config changes on the monitor are **not** visible until REHASH is called.
+- After REHASH, the updated config values are visible to engines/handlers.
 - REHASH as admin sends confirmation message.
 - REHASH as non-admin sends access denied.
