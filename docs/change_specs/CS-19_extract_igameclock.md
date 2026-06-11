@@ -21,7 +21,7 @@ making deterministic testing of these paths impossible.
 ```csharp
 public interface IGameClock
 {
-    long Now();
+    long Now { get; }
 }
 ```
 
@@ -34,11 +34,11 @@ Production implementation wrapping `DateTimeOffset.UtcNow.ToUnixTimeSeconds()`.
 - Remove the static method `public static long Now()`.
 - Add a required property: `public required IGameClock Clock { get; init; }`.
 - All internal usages of `GameState.Now()` (e.g., in `SnapshotOnlinePlayers`)
-  become `Clock.Now()`.
+  become `Clock.Now`.
 
 ### Call site updates
 
-Every file that calls `GameState.Now()` must switch to `_state.Clock.Now()`
+Every file that calls `GameState.Now()` must switch to `_state.Clock.Now`
 (or receive `IGameClock` directly). Affected files:
 
 - `IdleRpgPlugin.cs` — constructor: pass `SystemGameClock` when building
@@ -56,7 +56,7 @@ Every file that calls `GameState.Now()` must switch to `_state.Clock.Now()`
 - `Handlers/AdminCommandHandlers.cs` — `HandleBackup()` (timestamp),
   `HandleDelold()` (cutoff)
 - `Persistence/ItemDatabase.cs` — `Load()` takes a `long currentTime`
-  parameter already; callers must pass `clock.Now()` instead of
+  parameter already; callers must pass `clock.Now` instead of
   `GameState.Now()`.
 
 ### Tests

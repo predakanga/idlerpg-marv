@@ -134,3 +134,10 @@ I'd like you to create a series of change specs to refactor from the current arc
 I meant that you should create those as change specifications under the docs/change_specs directory, in the same format as them
 
 Can you stick with the existing change specs' numbering scheme as well, please
+
+## CS-19 IGameClock: Now as property
+**Date:** 2026-06-11
+**Prompt:**
+Regarding CS-19, would it be more idiomatic to have Now be a property rather than a method?
+
+Yes please
