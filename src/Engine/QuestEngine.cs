@@ -91,10 +91,10 @@ public sealed class QuestEngine
         quest.Questers.Clear();
         quest.Questers.AddRange(eligible);
         quest.Text = chosen.Text;
-        quest.Type = chosen.Type;
 
         if (chosen.Type == QuestType.Timed)
         {
+            quest.State = QuestState.TimedActive;
             quest.QTime = now + 43200 + _state.Rng.Next(43201); // 12-24 hours
             var questers = $"{eligible[0]}, {eligible[1]}, {eligible[2]}, and {eligible[3]}";
             await ChanMsg($"{questers} have been chosen by the gods to {quest.Text}. Quest to end in {DurationFormatter.Format(quest.QTime - now)}.", ct);
@@ -103,7 +103,7 @@ public sealed class QuestEngine
         {
             quest.P1 = chosen.P1!;
             quest.P2 = chosen.P2!;
-            quest.Stage = 1;
+            quest.State = QuestState.MovementStage1;
             var questers = $"{eligible[0]}, {eligible[1]}, {eligible[2]}, and {eligible[3]}";
             var msg = $"{questers} have been chosen by the gods to {quest.Text}. Participants must first reach [{quest.P1[0]},{quest.P1[1]}], then [{quest.P2[0]},{quest.P2[1]}].";
             if (!string.IsNullOrEmpty(_config.MapUrl))
@@ -120,7 +120,7 @@ public sealed class QuestEngine
     public async Task CheckTimedQuestCompletion(CancellationToken ct)
     {
         var quest = _state.Quest;
-        if (!quest.IsActive || quest.Type != QuestType.Timed)
+        if (quest.State != QuestState.TimedActive)
             return;
 
         if (_state.Clock.Now <= quest.QTime)
@@ -172,7 +172,7 @@ public sealed class QuestEngine
 
         if (!quest.IsActive) return;
 
-        if (quest.Type == QuestType.Timed)
+        if (quest.State == QuestState.TimedActive)
         {
             writer.WriteLine($"T {quest.Text}");
             writer.WriteLine("Y 1");
@@ -182,11 +182,11 @@ public sealed class QuestEngine
             writer.WriteLine($"P3 {quest.Questers[2]}");
             writer.WriteLine($"P4 {quest.Questers[3]}");
         }
-        else if (quest.Type == QuestType.Movement)
+        else if (quest.State is QuestState.MovementStage1 or QuestState.MovementStage2)
         {
             writer.WriteLine($"T {quest.Text}");
             writer.WriteLine("Y 2");
-            writer.WriteLine($"S {quest.Stage}");
+            writer.WriteLine($"S {(quest.State == QuestState.MovementStage1 ? 1 : 2)}");
             writer.WriteLine($"P {quest.P1[0]} {quest.P1[1]} {quest.P2[0]} {quest.P2[1]}");
             for (var i = 0; i < 4; i++)
             {

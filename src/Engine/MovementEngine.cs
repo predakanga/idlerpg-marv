@@ -51,7 +51,7 @@ public sealed class MovementEngine
         {
             var positions = new Dictionary<string, (string User, bool Battled)>();
 
-            if (_state.Quest.Type == QuestType.Movement && _state.Quest.IsActive)
+            if (_state.Quest.State is QuestState.MovementStage1 or QuestState.MovementStage2)
             {
                 await MoveWithQuest(onlineCount, positions, ct);
             }
@@ -97,7 +97,7 @@ public sealed class MovementEngine
 
         // Check if all questers reached the current target
         var allReached = true;
-        var target = quest.Stage == 1 ? quest.P1 : quest.P2;
+        var target = quest.State == QuestState.MovementStage1 ? quest.P1 : quest.P2;
         foreach (var q in quest.Questers)
         {
             if (!_state.Players.TryGetValue(q, out var qp)) continue;
@@ -108,12 +108,12 @@ public sealed class MovementEngine
             }
         }
 
-        if (quest.Stage == 1 && allReached)
+        if (quest.State == QuestState.MovementStage1 && allReached)
         {
-            quest.Stage = 2;
+            quest.State = QuestState.MovementStage2;
             allReached = false;
         }
-        else if (quest.Stage == 2 && allReached)
+        else if (quest.State == QuestState.MovementStage2 && allReached)
         {
             var qNames = quest.Questers;
             await LoggedChanMsg($"{qNames[0]}, {qNames[1]}, {qNames[2]}, and {qNames[3]} have completed their journey! 25% of their burden is eliminated.", ct);
@@ -155,7 +155,7 @@ public sealed class MovementEngine
         }
 
         // Move questers toward target
-        target = quest.Stage == 1 ? quest.P1 : quest.P2;
+        target = quest.State == QuestState.MovementStage1 ? quest.P1 : quest.P2;
         foreach (var q in quest.Questers)
         {
             if (!_state.Players.TryGetValue(q, out var qp)) continue;

@@ -62,9 +62,9 @@ public sealed class GameClock
         ProcessItems();
 
         // Quest management
-        if (_state.Quest.IsActive && _state.Quest.Type == QuestType.Timed)
+        if (_state.Quest.State == QuestState.TimedActive)
             await _quest.CheckTimedQuestCompletion(ct);
-        else if (!_state.Quest.IsActive && _state.Clock.Now > _state.Quest.QTime)
+        else if (_state.Quest.State == QuestState.Inactive && _state.Clock.Now > _state.Quest.QTime)
             await _quest.TryStartQuest(ct);
 
         // Periodic reports

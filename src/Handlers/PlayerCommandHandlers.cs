@@ -333,7 +333,7 @@ public sealed class PlayerCommandHandlers
         var nick = ctx.Sender.Nick;
         var quest = _state.Quest;
 
-        if (!quest.IsActive)
+        if (quest.State == QuestState.Inactive)
         {
             await Privmsg(nick, "There is no active quest.", ct);
             return;
@@ -341,7 +341,7 @@ public sealed class PlayerCommandHandlers
 
         var questers = string.Join(", ", quest.Questers.Take(3)) + ", and " + quest.Questers[3];
 
-        if (quest.Type == QuestType.Timed)
+        if (quest.State == QuestState.TimedActive)
         {
             var remaining = quest.QTime - _state.Clock.Now;
             await Privmsg(nick, $"{questers} are on a quest to {quest.Text}. Quest to complete in {DurationFormatter.Format(remaining)}.", ct);

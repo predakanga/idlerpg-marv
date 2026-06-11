@@ -12,6 +12,22 @@ public enum QuestType
     Movement = 2,
 }
 
+/// <summary>Lifecycle state of the current quest.</summary>
+public enum QuestState
+{
+    /// <summary>No active quest.</summary>
+    Inactive,
+
+    /// <summary>Timed quest in progress.</summary>
+    TimedActive,
+
+    /// <summary>Movement quest: questers heading to first waypoint.</summary>
+    MovementStage1,
+
+    /// <summary>Movement quest: questers heading to second waypoint.</summary>
+    MovementStage2,
+}
+
 /// <summary>
 /// Represents the current quest state. Matches the original bot's <c>%quest</c> hash.
 /// </summary>
@@ -20,29 +36,29 @@ public sealed class Quest
     /// <summary>The four players on this quest (empty list if no active quest).</summary>
     public List<string> Questers { get; set; } = [];
 
-    /// <summary>The quest type.</summary>
-    public QuestType Type { get; set; } = QuestType.Timed;
+    /// <summary>Current lifecycle state of the quest.</summary>
+    public QuestState State { get; set; } = QuestState.Inactive;
 
     /// <summary>Quest description text from events.txt.</summary>
     public string Text { get; set; } = "";
 
     /// <summary>
-    /// For type 1: Unix timestamp when the quest ends.
+    /// For timed quests: Unix timestamp when the quest ends.
     /// For initial state: time when the next quest may begin.
     /// </summary>
     public long QTime { get; set; }
 
-    /// <summary>First waypoint coordinates for type 2 quests.</summary>
+    /// <summary>First waypoint coordinates for movement quests.</summary>
     public int[] P1 { get; set; } = [0, 0];
 
-    /// <summary>Second waypoint coordinates for type 2 quests.</summary>
+    /// <summary>Second waypoint coordinates for movement quests.</summary>
     public int[] P2 { get; set; } = [0, 0];
 
-    /// <summary>Current stage for type 2 quests (1 = heading to P1, 2 = heading to P2).</summary>
-    public int Stage { get; set; } = 1;
-
     /// <summary>Whether a quest is currently active.</summary>
-    public bool IsActive => Questers.Count > 0;
+    public bool IsActive => State != QuestState.Inactive;
+
+    /// <summary>Derived quest type from state.</summary>
+    public QuestType Type => State == QuestState.TimedActive ? QuestType.Timed : QuestType.Movement;
 
     /// <summary>Clears the quest state, setting up for the next quest to start after the given delay.</summary>
     public void Clear(long nextQuestTime)
@@ -50,6 +66,6 @@ public sealed class Quest
         Questers.Clear();
         QTime = nextQuestTime;
         Text = "";
-        Stage = 1;
+        State = QuestState.Inactive;
     }
 }

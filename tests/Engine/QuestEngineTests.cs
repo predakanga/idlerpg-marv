@@ -85,7 +85,7 @@ public class QuestEngineTests
     {
         var quest = _state.Quest;
         quest.Questers.AddRange(["P0", "P1", "P2", "P3"]);
-        quest.Type = QuestType.Timed;
+        quest.State = QuestState.TimedActive;
         quest.Text = "slay the dragon";
         quest.QTime = _testClock.Now - 1;
 
@@ -111,7 +111,7 @@ public class QuestEngineTests
     {
         var quest = _state.Quest;
         quest.Questers.AddRange(["P0", "P1", "P2", "P3"]);
-        quest.Type = QuestType.Timed;
+        quest.State = QuestState.TimedActive;
         quest.Text = "slay the dragon";
         quest.QTime = _testClock.Now + 3600;
 
@@ -134,7 +134,7 @@ public class QuestEngineTests
     {
         var quest = _state.Quest;
         quest.Questers.AddRange(["P0", "P1", "P2", "P3"]);
-        quest.Type = QuestType.Timed;
+        quest.State = QuestState.TimedActive;
         quest.Text = "test";
 
         for (var i = 0; i < 5; i++)
@@ -161,7 +161,7 @@ public class QuestEngineTests
     {
         var quest = _state.Quest;
         quest.Questers.AddRange(["P0", "P1", "P2", "P3"]);
-        quest.Type = QuestType.Timed;
+        quest.State = QuestState.TimedActive;
         quest.Text = "test";
 
         _state.Players["Other"] = new Player
