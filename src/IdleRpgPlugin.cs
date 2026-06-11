@@ -58,18 +58,20 @@ public class IdleRpgPlugin : MarvPlugin
 
         var passwords = new PasswordService();
         var messenger = new ChannelMessenger(bot, _config, _state.ModLog, _state);
+        var channelTracker = new ChannelTracker();
+        var netsplitTracker = new NetsplitTracker();
         var questEngine = new QuestEngine(_state, _config, messenger);
         var eventEngine = new EventEngine(_state, _config, messenger);
         var combatEngine = new CombatEngine(_state, _config, messenger);
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
 
-        _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine, passwords, messenger);
+        _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine, passwords, messenger, channelTracker);
         _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine, passwords, messenger,
             onRehash: () => _config.CopyFrom(_configMonitor.CurrentValue));
 
-        _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine, messenger);
-        _messagePenalty = new MessagePenaltyHandler(_state, _config, bot);
-        _gameClock = new GameClock(_state, _config, bot, messenger, eventEngine, combatEngine, movementEngine, questEngine);
+        _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine, messenger, channelTracker, netsplitTracker);
+        _messagePenalty = new MessagePenaltyHandler(_state, _config, bot, channelTracker);
+        _gameClock = new GameClock(_state, _config, bot, messenger, channelTracker, eventEngine, combatEngine, movementEngine, questEngine);
 
         // Load databases
         if (File.Exists(_config.DbFile))
@@ -79,7 +81,7 @@ public class IdleRpgPlugin : MarvPlugin
 
         // Snapshot players that were online in the previous session for WHO-based
         // auto-login on reconnect, then clear their online flags.
-        _state.SnapshotOnlinePlayers();
+        netsplitTracker.SnapshotOnlinePlayers(_state.Players);
 
         // Load event texts
         eventEngine.LoadEvents();

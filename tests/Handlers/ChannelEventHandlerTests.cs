@@ -17,6 +17,8 @@ public class ChannelEventHandlerTests
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
     private readonly TestGameClock _testClock;
+    private readonly ChannelTracker _channelTracker;
+    private readonly NetsplitTracker _netsplitTracker;
     private readonly ChannelEventHandlers _handler;
 
     public ChannelEventHandlerTests()
@@ -51,8 +53,10 @@ public class ChannelEventHandlerTests
         };
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        _channelTracker = new ChannelTracker();
+        _netsplitTracker = new NetsplitTracker();
         var questEngine = new QuestEngine(_state, _config, messenger);
-        _handler = new ChannelEventHandlers(_state, _config, _bot, questEngine, messenger);
+        _handler = new ChannelEventHandlers(_state, _config, _bot, questEngine, messenger, _channelTracker, _netsplitTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -82,7 +86,7 @@ public class ChannelEventHandlerTests
 
         await _handler.HandleJoin(evt, CancellationToken.None);
 
-        Assert.True(_state.OnChan.ContainsKey("NewUser"));
+        Assert.True(_channelTracker.IsOnChannel("NewUser"));
     }
 
     [Fact]
@@ -93,7 +97,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "OldNick", Online = false,
             UserHost = "OldNick!u@split.host", Level = 10, Class = "Warrior",
         };
-        _state.Splits["OldNick!u@split.host"] = (_testClock.Now - 10, "Hero");
+        _netsplitTracker.RecordSplit("OldNick!u@split.host", _testClock.Now - 10, "Hero");
 
         var evt = new UserJoinedEvent
         {
@@ -105,7 +109,7 @@ public class ChannelEventHandlerTests
         await _handler.HandleJoin(evt, CancellationToken.None);
 
         Assert.True(_state.Players["Hero"].Online);
-        Assert.Empty(_state.Splits);
+        Assert.Null(_netsplitTracker.TryGetSplit("OldNick!u@split.host"));
         await _bot.Received(1).GiveVoiceAsync("#test", "Hero", Arg.Any<CancellationToken>());
     }
 
@@ -141,7 +145,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.OnChan["HeroNick"] = _testClock.Now - 100;
+        _channelTracker.TrackJoin("HeroNick", _testClock.Now - 100);
 
         var evt = new UserQuitEvent
         {
@@ -154,7 +158,7 @@ public class ChannelEventHandlerTests
         await _handler.HandleQuit(evt, CancellationToken.None);
 
         Assert.True(_state.Players["Hero"].Next > 5000);
-        Assert.False(_state.OnChan.ContainsKey("HeroNick"));
+        Assert.False(_channelTracker.IsOnChannel("HeroNick"));
     }
 
     [Fact]
@@ -165,7 +169,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             UserHost = "HeroNick!u@host", Level = 5, Next = 5000,
         };
-        _state.OnChan["HeroNick"] = _testClock.Now - 100;
+        _channelTracker.TrackJoin("HeroNick", _testClock.Now - 100);
 
         var evt = new UserQuitEvent
         {
@@ -178,7 +182,7 @@ public class ChannelEventHandlerTests
         await _handler.HandleQuit(evt, CancellationToken.None);
 
         Assert.Equal(5000, _state.Players["Hero"].Next);
-        Assert.True(_state.Splits.ContainsKey("HeroNick!u@host"));
+        Assert.NotNull(_netsplitTracker.TryGetSplit("HeroNick!u@host"));
     }
 
     [Fact]
@@ -189,7 +193,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.OnChan["HeroNick"] = _testClock.Now - 100;
+        _channelTracker.TrackJoin("HeroNick", _testClock.Now - 100);
 
         var evt = new UserPartedEvent
         {
@@ -201,7 +205,7 @@ public class ChannelEventHandlerTests
         await _handler.HandlePart(evt, CancellationToken.None);
 
         Assert.True(_state.Players["Hero"].Next > 5000);
-        Assert.False(_state.OnChan.ContainsKey("HeroNick"));
+        Assert.False(_channelTracker.IsOnChannel("HeroNick"));
         await _bot.Received(1).SendNoticeAsync("HeroNick", Arg.Is<string>(s => s.Contains("Penalty")), Arg.Any<CancellationToken>());
     }
 
@@ -213,7 +217,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "OldNick", Online = true,
             UserHost = "OldNick!u@host", Level = 5, Next = 5000,
         };
-        _state.OnChan["OldNick"] = _testClock.Now - 100;
+        _channelTracker.TrackJoin("OldNick", _testClock.Now - 100);
 
         var evt = new NickChangedEvent
         {
@@ -227,8 +231,8 @@ public class ChannelEventHandlerTests
 
         Assert.Equal("NewNick", _state.Players["Hero"].Nick);
         Assert.True(_state.Players["Hero"].Next > 5000);
-        Assert.True(_state.OnChan.ContainsKey("NewNick"));
-        Assert.False(_state.OnChan.ContainsKey("OldNick"));
+        Assert.True(_channelTracker.IsOnChannel("NewNick"));
+        Assert.False(_channelTracker.IsOnChannel("OldNick"));
     }
 
     [Fact]
@@ -239,7 +243,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.OnChan["HeroNick"] = _testClock.Now - 100;
+        _channelTracker.TrackJoin("HeroNick", _testClock.Now - 100);
 
         var evt = new UserKickedEvent
         {
@@ -252,7 +256,7 @@ public class ChannelEventHandlerTests
         await _handler.HandleKick(evt, CancellationToken.None);
 
         Assert.True(_state.Players["Hero"].Next > 5000);
-        Assert.False(_state.OnChan.ContainsKey("HeroNick"));
+        Assert.False(_channelTracker.IsOnChannel("HeroNick"));
     }
 
     [Fact]
@@ -263,11 +267,11 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.Splits["HeroNick!u@host"] = (_testClock.Now - 1000, "Hero");
+        _netsplitTracker.RecordSplit("HeroNick!u@host", _testClock.Now - 1000, "Hero");
 
         _handler.CheckSplits();
 
-        Assert.Empty(_state.Splits);
+        Assert.Null(_netsplitTracker.TryGetSplit("HeroNick!u@host"));
         Assert.True(_state.Players["Hero"].Next > 5000);
     }
 
@@ -276,10 +280,10 @@ public class ChannelEventHandlerTests
     {
         _state.Players["Hero"] = new Player
         {
-            Name = "Hero", Nick = "", Online = false,
-            UserHost = "", Level = 5, Class = "Mage", Next = 5000,
+            Name = "Hero", Nick = "OldNick", Online = true,
+            UserHost = "OldNick!user@hero.host", Level = 5, Class = "Mage", Next = 5000,
         };
-        _state.PrevOnline["user@hero.host"] = "Hero";
+        _netsplitTracker.SnapshotOnlinePlayers(_state.Players);
 
         _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
@@ -302,7 +306,7 @@ public class ChannelEventHandlerTests
         Assert.True(_state.Players["Hero"].Online);
         Assert.Equal("HeroNick", _state.Players["Hero"].Nick);
         Assert.Equal("HeroNick!user@hero.host", _state.Players["Hero"].UserHost);
-        Assert.Empty(_state.PrevOnline);
+        Assert.False(_netsplitTracker.HasPrevOnline);
 
         await _bot.Received().SetModeAsync("#test", "+v", "HeroNick", Arg.Any<CancellationToken>());
         await _bot.Received().SendMessageAsync("#test",
@@ -331,12 +335,10 @@ public class ChannelEventHandlerTests
     {
         _config.ModesPerLine = 2;
 
-        _state.Players["Hero1"] = new Player { Name = "Hero1", Level = 1, Class = "A", Next = 100 };
-        _state.Players["Hero2"] = new Player { Name = "Hero2", Level = 2, Class = "B", Next = 200 };
-        _state.Players["Hero3"] = new Player { Name = "Hero3", Level = 3, Class = "C", Next = 300 };
-        _state.PrevOnline["u1@h1"] = "Hero1";
-        _state.PrevOnline["u2@h2"] = "Hero2";
-        _state.PrevOnline["u3@h3"] = "Hero3";
+        _state.Players["Hero1"] = new Player { Name = "Hero1", Level = 1, Class = "A", Next = 100, Online = true, Nick = "N1", UserHost = "N1!u1@h1" };
+        _state.Players["Hero2"] = new Player { Name = "Hero2", Level = 2, Class = "B", Next = 200, Online = true, Nick = "N2", UserHost = "N2!u2@h2" };
+        _state.Players["Hero3"] = new Player { Name = "Hero3", Level = 3, Class = "C", Next = 300, Online = true, Nick = "N3", UserHost = "N3!u3@h3" };
+        _netsplitTracker.SnapshotOnlinePlayers(_state.Players);
 
         _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
@@ -372,10 +374,11 @@ public class ChannelEventHandlerTests
     {
         _state.Players["Hero"] = new Player
         {
-            Name = "Hero", Nick = "", Online = false,
+            Name = "Hero", Nick = "OldNick", Online = true,
+            UserHost = "OldNick!user@hero.host",
             Level = 5, Class = "Mage", Next = 5000,
         };
-        _state.PrevOnline["user@hero.host"] = "Hero";
+        _netsplitTracker.SnapshotOnlinePlayers(_state.Players);
 
         _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
@@ -396,7 +399,7 @@ public class ChannelEventHandlerTests
         await _handler.HandleJoin(evt, CancellationToken.None);
 
         Assert.False(_state.Players["Hero"].Online);
-        Assert.Empty(_state.PrevOnline);
+        Assert.False(_netsplitTracker.HasPrevOnline);
 
         // No voice or count message when nobody matched
         await _bot.DidNotReceive().SetModeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());

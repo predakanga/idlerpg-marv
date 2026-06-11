@@ -17,6 +17,7 @@ public class PlayerCommandHandlerTests
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
+    private readonly ChannelTracker _channelTracker;
     private readonly PlayerCommandHandlers _handlers;
 
     public PlayerCommandHandlerTests()
@@ -49,8 +50,9 @@ public class PlayerCommandHandlerTests
         };
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        _channelTracker = new ChannelTracker();
         var questEngine = new QuestEngine(_state, _config, messenger);
-        _handlers = new PlayerCommandHandlers(_state, _config, _bot, questEngine, new PasswordService(), messenger);
+        _handlers = new PlayerCommandHandlers(_state, _config, _bot, questEngine, new PasswordService(), messenger, _channelTracker);
     }
 
     private CommandContext MakeCtx(string command, params string[] args)
@@ -84,7 +86,7 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Register_NameTooLong_Rejects()
     {
-        _state.OnChan["TestNick"] = 0;
+        _channelTracker.TrackJoin("TestNick", 0);
         var ctx = MakeCtx("register", "VeryLongCharacterName", "pass", "Warrior");
         await _handlers.HandleRegister(ctx, CancellationToken.None);
 
@@ -105,7 +107,7 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Register_Success_CreatesPlayer()
     {
-        _state.OnChan["TestNick"] = 0;
+        _channelTracker.TrackJoin("TestNick", 0);
         var ctx = MakeCtx("register", "Hero", "pass", "God", "of", "War");
         await _handlers.HandleRegister(ctx, CancellationToken.None);
 
@@ -121,7 +123,7 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Register_DuplicateName_Rejects()
     {
-        _state.OnChan["TestNick"] = 0;
+        _channelTracker.TrackJoin("TestNick", 0);
         _state.Players["Hero"] = new Player { Name = "Hero" };
 
         var ctx = MakeCtx("register", "Hero", "pass", "Fighter");
@@ -134,7 +136,7 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Register_BotName_Rejects()
     {
-        _state.OnChan["TestNick"] = 0;
+        _channelTracker.TrackJoin("TestNick", 0);
         var ctx = MakeCtx("register", "IdleBot", "pass", "Bot");
         await _handlers.HandleRegister(ctx, CancellationToken.None);
 
@@ -145,7 +147,7 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Login_Success_SetsOnline()
     {
-        _state.OnChan["TestNick"] = 0;
+        _channelTracker.TrackJoin("TestNick", 0);
         _state.Players["Hero"] = new Player
         {
             Name = "Hero",
@@ -169,7 +171,7 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Login_WrongPassword_Rejects()
     {
-        _state.OnChan["TestNick"] = 0;
+        _channelTracker.TrackJoin("TestNick", 0);
         _state.Players["Hero"] = new Player
         {
             Name = "Hero",

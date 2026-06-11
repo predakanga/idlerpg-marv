@@ -20,9 +20,10 @@ public sealed class PlayerCommandHandlers
     private readonly QuestEngine _quest;
     private readonly PasswordService _passwords;
     private readonly IChannelMessenger _messenger;
+    private readonly ChannelTracker _channelTracker;
 
     /// <summary>Creates a new handler instance.</summary>
-    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest, PasswordService passwords, IChannelMessenger messenger)
+    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest, PasswordService passwords, IChannelMessenger messenger, ChannelTracker channelTracker)
     {
         _state = state;
         _config = config;
@@ -30,6 +31,7 @@ public sealed class PlayerCommandHandlers
         _quest = quest;
         _passwords = passwords;
         _messenger = messenger;
+        _channelTracker = channelTracker;
     }
 
     /// <summary>
@@ -78,7 +80,7 @@ public sealed class PlayerCommandHandlers
             return;
         }
 
-        if (!_state.OnChan.ContainsKey(nick))
+        if (!_channelTracker.IsOnChannel(nick))
         {
             await _messenger.SendToUser(nick, $"Sorry, you're not in {_config.BotChan}.", ct);
             return;
@@ -185,7 +187,7 @@ public sealed class PlayerCommandHandlers
             return;
         }
 
-        if (!_state.OnChan.ContainsKey(nick))
+        if (!_channelTracker.IsOnChannel(nick))
         {
             await _messenger.NoticeUser(nick, $"Sorry, you're not in {_config.BotChan}.", ct);
             return;

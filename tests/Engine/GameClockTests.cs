@@ -14,6 +14,7 @@ public class GameClockTests
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
     private readonly TestGameClock _testClock;
+    private readonly ChannelTracker _channelTracker;
     private readonly GameClock _clock;
 
     public GameClockTests()
@@ -46,12 +47,13 @@ public class GameClockTests
         };
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        _channelTracker = new ChannelTracker();
         var eventEngine = new EventEngine(_state, _config, messenger);
         var combatEngine = new CombatEngine(_state, _config, messenger);
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
         var questEngine = new QuestEngine(_state, _config, messenger);
 
-        _clock = new GameClock(_state, _config, _bot, messenger, eventEngine, combatEngine, movementEngine, questEngine);
+        _clock = new GameClock(_state, _config, _bot, messenger, _channelTracker, eventEngine, combatEngine, movementEngine, questEngine);
     }
 
     [Fact]
@@ -85,7 +87,7 @@ public class GameClockTests
         {
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 50000,
         };
-        _state.OnChan["HN"] = _testClock.Now - 100;
+        _channelTracker.TrackJoin("HN", _testClock.Now - 100);
 
         await _clock.Tick(CancellationToken.None);
 
@@ -101,7 +103,7 @@ public class GameClockTests
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 5,
             Class = "Warrior",
         };
-        _state.OnChan["HN"] = _testClock.Now - 100;
+        _channelTracker.TrackJoin("HN", _testClock.Now - 100);
 
         await _clock.Tick(CancellationToken.None);
 
@@ -119,7 +121,7 @@ public class GameClockTests
         {
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 5,
         };
-        _state.OnChan["HN"] = _testClock.Now - 100;
+        _channelTracker.TrackJoin("HN", _testClock.Now - 100);
 
         await _clock.Tick(CancellationToken.None);
 

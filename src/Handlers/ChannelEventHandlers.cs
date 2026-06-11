@@ -10,7 +10,7 @@ namespace Marv.Plugins.IdleRpg.Handlers;
 
 /// <summary>
 /// Handles IRC channel events: join, part, quit, nick change, kick.
-/// Applies penalties and manages OnChan/split tracking.
+/// Applies penalties and manages channel/split tracking.
 /// </summary>
 public sealed class ChannelEventHandlers
 {
@@ -19,27 +19,38 @@ public sealed class ChannelEventHandlers
     private readonly IBot _bot;
     private readonly QuestEngine _questEngine;
     private readonly IChannelMessenger _messenger;
+    private readonly ChannelTracker _channelTracker;
+    private readonly NetsplitTracker _netsplitTracker;
 
     /// <summary>Creates a new handler instance.</summary>
-    public ChannelEventHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine questEngine, IChannelMessenger messenger)
+    public ChannelEventHandlers(
+        GameState state,
+        IdleRpgConfig config,
+        IBot bot,
+        QuestEngine questEngine,
+        IChannelMessenger messenger,
+        ChannelTracker channelTracker,
+        NetsplitTracker netsplitTracker)
     {
         _state = state;
         _config = config;
         _bot = bot;
         _questEngine = questEngine;
         _messenger = messenger;
+        _channelTracker = channelTracker;
+        _netsplitTracker = netsplitTracker;
     }
 
     /// <summary>Handles a user joining the game channel.</summary>
     public async Task HandleJoin(UserJoinedEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;
-        _state.OnChan[nick] = _state.Clock.Now;
+        _channelTracker.TrackJoin(nick, _state.Clock.Now);
 
         if (nick == _bot.Self.Nick)
         {
             _state.LastTime = _state.Clock.Now;
-            if (_state.PrevOnline.Count > 0)
+            if (_netsplitTracker.HasPrevOnline)
                 await AutoLoginFromWho(ct);
             return;
         }
@@ -48,10 +59,11 @@ public sealed class ChannelEventHandlers
         if (_config.DetectSplits)
         {
             var hostmask = evt.User.Hostmask;
-            if (_state.Splits.TryGetValue(hostmask, out var splitInfo))
+            var splitInfo = _netsplitTracker.TryGetSplit(hostmask);
+            if (splitInfo is not null)
             {
-                _state.Splits.Remove(hostmask);
-                if (_state.Players.TryGetValue(splitInfo.Account, out var player))
+                _netsplitTracker.RemoveSplit(hostmask);
+                if (_state.Players.TryGetValue(splitInfo.Value.Account, out var player))
                 {
                     player.Online = true;
                     player.Nick = nick;
@@ -101,10 +113,10 @@ public sealed class ChannelEventHandlers
         if (_config.DetectSplits && username is not null)
         {
             var quitMsg = evt.Reason ?? "";
-            if (IsNetsplitQuit(quitMsg))
+            if (NetsplitTracker.IsNetsplitQuit(quitMsg))
             {
-                _state.Splits[evt.User.Hostmask] = (_state.Clock.Now, username);
-                _state.OnChan.Remove(nick);
+                _netsplitTracker.RecordSplit(evt.User.Hostmask, _state.Clock.Now, username);
+                _channelTracker.TrackLeave(nick);
                 return;
             }
         }
@@ -115,7 +127,7 @@ public sealed class ChannelEventHandlers
             _state.PenaltyEngine.ApplyPenalty(_state.Players[username], PenaltyType.Quit);
         }
 
-        _state.OnChan.Remove(nick);
+        _channelTracker.TrackLeave(nick);
     }
 
     /// <summary>Handles a user parting the game channel.</summary>
@@ -131,7 +143,7 @@ public sealed class ChannelEventHandlers
             await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for parting.", ct);
         }
 
-        _state.OnChan.Remove(nick);
+        _channelTracker.TrackLeave(nick);
     }
 
     /// <summary>Handles a nick change.</summary>
@@ -160,8 +172,7 @@ public sealed class ChannelEventHandlers
             await _bot.SendNoticeAsync(newNick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for nick change.", ct);
         }
 
-        if (_state.OnChan.Remove(oldNick, out var joinTime))
-            _state.OnChan[newNick] = joinTime;
+        _channelTracker.TrackNickChange(oldNick, newNick);
     }
 
     /// <summary>Handles a user being kicked from the channel.</summary>
@@ -180,7 +191,7 @@ public sealed class ChannelEventHandlers
             await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for being kicked.", ct);
         }
 
-        _state.OnChan.Remove(nick);
+        _channelTracker.TrackLeave(nick);
     }
 
     /// <summary>
@@ -205,7 +216,8 @@ public sealed class ChannelEventHandlers
             var whoNick = msg.Parameters[5];
             var userHost = $"{user}@{host}";
 
-            if (!_state.PrevOnline.TryGetValue(userHost, out var charName))
+            var charName = _netsplitTracker.TryMatchPrevOnline(userHost);
+            if (charName is null)
                 continue;
 
             if (!_state.Players.TryGetValue(charName, out var player))
@@ -221,7 +233,7 @@ public sealed class ChannelEventHandlers
                 await _messenger.SendToChannel($"{charName}, the level {player.Level} {player.Class}, is now online from nickname {whoNick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
         }
 
-        _state.PrevOnline.Clear();
+        _netsplitTracker.ClearPrevOnline();
 
         if (loggedIn.Count == 0)
             return;
@@ -241,34 +253,20 @@ public sealed class ChannelEventHandlers
         await _messenger.SendToChannel($"{loggedIn.Count} user{(loggedIn.Count != 1 ? "s" : "")} automatically logged in.", ct);
     }
 
-    /// <summary>Checks if a quit message looks like a netsplit.</summary>
-    private static bool IsNetsplitQuit(string message)
-    {
-        var parts = message.Split(' ');
-        return parts.Length == 2 &&
-               parts[0].Contains('.') && !parts[0].Contains('/') &&
-               parts[1].Contains('.') && !parts[1].Contains('/');
-    }
-
     /// <summary>Removes expired split entries.</summary>
     public void CheckSplits()
     {
         if (!_config.DetectSplits) return;
 
-        var now = _state.Clock.Now;
-        var expired = _state.Splits
-            .Where(kv => now - kv.Value.Time > _config.SplitWait)
-            .Select(kv => kv.Key)
-            .ToList();
+        var expired = _netsplitTracker.GetExpiredSplits(_state.Clock.Now, _config.SplitWait);
 
-        foreach (var key in expired)
+        foreach (var (hostmask, account) in expired)
         {
-            var account = _state.Splits[key].Account;
             if (_state.Players.TryGetValue(account, out var player))
             {
                 _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Quit);
             }
-            _state.Splits.Remove(key);
+            _netsplitTracker.RemoveSplit(hostmask);
         }
     }
 }

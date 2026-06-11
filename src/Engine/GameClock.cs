@@ -15,6 +15,7 @@ public sealed class GameClock
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly IChannelMessenger _messenger;
+    private readonly ChannelTracker _channelTracker;
     private readonly EventEngine _events;
     private readonly CombatEngine _combat;
     private readonly MovementEngine _movement;
@@ -26,6 +27,7 @@ public sealed class GameClock
         IdleRpgConfig config,
         IBot bot,
         IChannelMessenger messenger,
+        ChannelTracker channelTracker,
         EventEngine events,
         CombatEngine combat,
         MovementEngine movement,
@@ -35,6 +37,7 @@ public sealed class GameClock
         _config = config;
         _bot = bot;
         _messenger = messenger;
+        _channelTracker = channelTracker;
         _events = events;
         _combat = combat;
         _movement = movement;
@@ -149,11 +152,10 @@ public sealed class GameClock
             }
 
             // Remove accumulated bans
-            foreach (var ban in _state.Bans)
+            foreach (var ban in _channelTracker.DrainBans())
             {
                 await _bot.SetModeAsync(_config.BotChan, "-b", ban, ct);
             }
-            _state.Bans.Clear();
         }
 
         // Every 30 minutes: try to reclaim primary nick
@@ -182,7 +184,7 @@ public sealed class GameClock
             if (!player.Online || string.IsNullOrEmpty(player.Nick))
                 continue;
 
-            if (!_state.OnChan.ContainsKey(player.Nick))
+            if (!_channelTracker.IsOnChannel(player.Nick))
                 continue;
 
             player.Next -= elapsed;

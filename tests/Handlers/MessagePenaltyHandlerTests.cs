@@ -4,6 +4,7 @@ using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
@@ -16,6 +17,7 @@ public class MessagePenaltyHandlerTests
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
     private readonly TestGameClock _testClock;
+    private readonly ChannelTracker _channelTracker;
     private readonly MessagePenaltyHandler _handler;
 
     public MessagePenaltyHandlerTests()
@@ -46,7 +48,8 @@ public class MessagePenaltyHandlerTests
             PrimNick = "IdleBot",
         };
 
-        _handler = new MessagePenaltyHandler(_state, _config, _bot);
+        _channelTracker = new ChannelTracker();
+        _handler = new MessagePenaltyHandler(_state, _config, _bot, _channelTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -112,7 +115,7 @@ public class MessagePenaltyHandlerTests
     [Fact]
     public async Task HandleChannelMessage_AdvertBan_KicksAndBansUrl()
     {
-        _state.OnChan["Spammer"] = _testClock.Now - 10; // joined 10 seconds ago
+        _channelTracker.TrackJoin("Spammer", _testClock.Now - 10); // joined 10 seconds ago
 
         var evt = new MessageEvent
         {
@@ -126,7 +129,7 @@ public class MessagePenaltyHandlerTests
 
         await _bot.Received(1).KickAsync("#test", "Spammer", "No advertising.", Arg.Any<CancellationToken>());
         await _bot.Received(1).SetModeAsync("#test", "+b", "*!*@spam.host", Arg.Any<CancellationToken>());
-        Assert.Contains("*!*@spam.host", _state.Bans);
+        Assert.Contains("*!*@spam.host", _channelTracker.DrainBans());
     }
 
     [Fact]
@@ -137,7 +140,7 @@ public class MessagePenaltyHandlerTests
             Name = "Regular", Nick = "RegularNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.OnChan["RegularNick"] = _testClock.Now - 200; // joined 200 seconds ago
+        _channelTracker.TrackJoin("RegularNick", _testClock.Now - 200); // joined 200 seconds ago
 
         var evt = new MessageEvent
         {

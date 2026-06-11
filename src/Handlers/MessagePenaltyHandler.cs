@@ -2,6 +2,7 @@ using Marv.Core.Events;
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Handlers;
 
@@ -14,13 +15,15 @@ public sealed class MessagePenaltyHandler
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
+    private readonly ChannelTracker _channelTracker;
 
     /// <summary>Creates a new message penalty handler.</summary>
-    public MessagePenaltyHandler(GameState state, IdleRpgConfig config, IBot bot)
+    public MessagePenaltyHandler(GameState state, IdleRpgConfig config, IBot bot, ChannelTracker channelTracker)
     {
         _state = state;
         _config = config;
         _bot = bot;
+        _channelTracker = channelTracker;
     }
 
     /// <summary>Handles a channel PRIVMSG.</summary>
@@ -30,16 +33,17 @@ public sealed class MessagePenaltyHandler
         var nick = evt.Sender.Nick;
 
         // Advertisement ban: kick+ban if URL posted within 90s of joining
+        var joinTime = _channelTracker.GetJoinTime(nick);
         if (_config.AdvertBan &&
-            _state.OnChan.TryGetValue(nick, out var joinTime) &&
-            _state.Clock.Now - joinTime < 90 &&
+            joinTime is not null &&
+            _state.Clock.Now - joinTime.Value < 90 &&
             ContainsUrl(evt.Text) &&
             !IsWhitelistedUrl(evt.Text))
         {
             var banMask = $"*!*@{GetHost(evt.Sender.Hostmask)}";
             await _bot.KickAsync(_config.BotChan, nick, "No advertising.", ct);
             await _bot.SetModeAsync(_config.BotChan, "+b", banMask, ct);
-            _state.Bans.Add(banMask);
+            _channelTracker.AddBan(banMask);
             return;
         }
 
