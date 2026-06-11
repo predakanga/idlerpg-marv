@@ -46,18 +46,36 @@ public sealed class MovementEngine
             }
             else
             {
-                await MoveAllPlayers(onlineCount, positions, ct);
+                await MoveAndProcess(
+                    _state.Players.Where(kv => kv.Value.Online).Select(kv => (kv.Key, kv.Value)),
+                    positions, onlineCount, ct);
             }
         }
     }
 
-    private async Task MoveAllPlayers(int onlineCount, Dictionary<string, (string User, bool Battled)> positions, CancellationToken ct)
+    /// <summary>Returns a new position after one random step with wrapping.</summary>
+    internal static (int X, int Y) Step(int x, int y, int mapX, int mapY, Random rng)
     {
-        foreach (var (name, player) in _state.Players)
-        {
-            if (!player.Online) continue;
+        x += rng.Next(3) - 1;
+        y += rng.Next(3) - 1;
 
-            MovePlayer(player);
+        if (x > mapX) x = 0;
+        if (y > mapY) y = 0;
+        if (x < 0) x = mapX;
+        if (y < 0) y = mapY;
+
+        return (x, y);
+    }
+
+    private async Task MoveAndProcess(
+        IEnumerable<(string Name, Player Player)> players,
+        Dictionary<string, (string User, bool Battled)> positions,
+        int onlineCount,
+        CancellationToken ct)
+    {
+        foreach (var (name, player) in players)
+        {
+            (player.X, player.Y) = Step(player.X, player.Y, _config.MapX, _config.MapY, _state.Rng);
 
             var posKey = $"{player.X}:{player.Y}";
             if (positions.TryGetValue(posKey, out var existing) && !existing.Battled)
@@ -84,7 +102,6 @@ public sealed class MovementEngine
         var quest = _state.Quest;
         var questers = new HashSet<string>(quest.Questers);
 
-        // Check if all questers reached the current target
         var allReached = true;
         var target = quest.State == QuestState.MovementStage1 ? quest.P1 : quest.P2;
         foreach (var q in quest.Questers)
@@ -117,33 +134,10 @@ public sealed class MovementEngine
             return;
         }
 
-        // Move non-questers normally
-        foreach (var (name, player) in _state.Players)
-        {
-            if (!player.Online || questers.Contains(name)) continue;
+        await MoveAndProcess(
+            _state.Players.Where(kv => kv.Value.Online && !questers.Contains(kv.Key)).Select(kv => (kv.Key, kv.Value)),
+            positions, onlineCount, ct);
 
-            MovePlayer(player);
-
-            var posKey = $"{player.X}:{player.Y}";
-            if (positions.TryGetValue(posKey, out var existing) && !existing.Battled)
-            {
-                await CheckAdminBow(name, existing.User, ct);
-
-                if (_state.Rng.Next(onlineCount) < 1)
-                {
-                    positions[posKey] = (existing.User, true);
-                    await _combat.CollisionFight(name, existing.User, ct);
-                }
-            }
-            else
-            {
-                positions[posKey] = (name, false);
-            }
-
-            await PickUpItems(name, player, ct);
-        }
-
-        // Move questers toward target
         target = quest.State == QuestState.MovementStage1 ? quest.P1 : quest.P2;
         foreach (var q in quest.Questers)
         {
@@ -178,17 +172,6 @@ public sealed class MovementEngine
 
         if (items.Count == 0)
             _state.MapItems.Remove(posKey);
-    }
-
-    private void MovePlayer(Player player)
-    {
-        player.X += _state.Rng.Next(3) - 1;
-        player.Y += _state.Rng.Next(3) - 1;
-
-        if (player.X > _config.MapX) player.X = 0;
-        if (player.Y > _config.MapY) player.Y = 0;
-        if (player.X < 0) player.X = _config.MapX;
-        if (player.Y < 0) player.Y = _config.MapY;
     }
 
     private async Task CheckAdminBow(string player, string other, CancellationToken ct)

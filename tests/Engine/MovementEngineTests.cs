@@ -106,4 +106,68 @@ public class MovementEngineTests
         Assert.Equal(100, _state.Players["Hero"].X);
         Assert.Equal(100, _state.Players["Hero"].Y);
     }
+
+    [Fact]
+    public void Step_MovesAtMostOneInEachAxis()
+    {
+        var rng = new Random(42);
+        for (var i = 0; i < 1000; i++)
+        {
+            var (nx, ny) = MovementEngine.Step(250, 250, 500, 500, rng);
+            Assert.InRange(nx, 249, 251);
+            Assert.InRange(ny, 249, 251);
+        }
+    }
+
+    [Fact]
+    public void Step_WrapsXOverMax()
+    {
+        var rng = new Random();
+        bool wrapped = false;
+        for (var i = 0; i < 1000; i++)
+        {
+            var (nx, _) = MovementEngine.Step(500, 250, 500, 500, rng);
+            if (nx == 0) { wrapped = true; break; }
+        }
+        Assert.True(wrapped);
+    }
+
+    [Fact]
+    public void Step_WrapsXUnderZero()
+    {
+        var rng = new Random();
+        bool wrapped = false;
+        for (var i = 0; i < 1000; i++)
+        {
+            var (nx, _) = MovementEngine.Step(0, 250, 500, 500, rng);
+            if (nx == 500) { wrapped = true; break; }
+        }
+        Assert.True(wrapped);
+    }
+
+    [Fact]
+    public void Step_WrapsYOverMax()
+    {
+        var rng = new Random();
+        bool wrapped = false;
+        for (var i = 0; i < 1000; i++)
+        {
+            var (_, ny) = MovementEngine.Step(250, 500, 500, 500, rng);
+            if (ny == 0) { wrapped = true; break; }
+        }
+        Assert.True(wrapped);
+    }
+
+    [Fact]
+    public void Step_WrapsYUnderZero()
+    {
+        var rng = new Random();
+        bool wrapped = false;
+        for (var i = 0; i < 1000; i++)
+        {
+            var (_, ny) = MovementEngine.Step(250, 0, 500, 500, rng);
+            if (ny == 500) { wrapped = true; break; }
+        }
+        Assert.True(wrapped);
+    }
 }
