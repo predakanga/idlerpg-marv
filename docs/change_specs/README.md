@@ -49,17 +49,17 @@ See also [architecture.md](../architecture.md) for the current architecture.
 
 | Spec | Title | Severity | Status | Dependencies |
 |------|-------|----------|--------|--------------|
-| [CS-19](CS-19_extract_igameclock.md) | Extract `IGameClock` | Medium | Open | None |
-| [CS-20](CS-20_extract_ichannel_messenger.md) | Extract `IChannelMessenger` | Medium | Open | None |
-| [CS-21](CS-21_extract_password_service.md) | Extract `PasswordService` | Low | Open | None |
-| [CS-22](CS-22_extract_channel_netsplit_trackers.md) | Extract `ChannelTracker` + `NetsplitTracker` | Medium | Open | None |
-| [CS-23](CS-23_extract_player_repository.md) | Extract `PlayerRepository` | Medium | Open | CS-22 |
-| [CS-24](CS-24_persistence_interfaces.md) | Interface-wrap persistence | Low | Open | None |
-| [CS-25](CS-25_pure_calculators.md) | Pure-ify calculators | Medium | Open | CS-23 |
-| [CS-26](CS-26_combat_result_type.md) | Extract `CombatResult` + refactor `CombatEngine` | Medium | Open | CS-25 |
-| [CS-27](CS-27_split_event_engine.md) | Split `EventEngine` | Medium | Open | CS-20 |
-| [CS-28](CS-28_dedup_movement_engine.md) | Deduplicate `MovementEngine` | Low | Open | CS-26 |
-| [CS-29](CS-29_quest_state_enum.md) | Add `QuestState` enum | Low | Open | None |
+| [CS-19](CS-19_extract_igameclock.md) | Extract `IGameClock` | Medium | **Done** | None |
+| [CS-20](CS-20_extract_ichannel_messenger.md) | Extract `IChannelMessenger` | Medium | **Done** | None |
+| [CS-21](CS-21_extract_password_service.md) | Extract `PasswordService` | Low | **Done** | None |
+| [CS-22](CS-22_extract_channel_netsplit_trackers.md) | Extract `ChannelTracker` + `NetsplitTracker` | Medium | **Done** | None |
+| [CS-23](CS-23_extract_player_repository.md) | Extract `PlayerRepository` | Medium | **Done** | CS-22 |
+| [CS-24](CS-24_persistence_interfaces.md) | Interface-wrap persistence | Low | **Done** | None |
+| [CS-25](CS-25_pure_calculators.md) | Pure-ify calculators | Medium | **Done** | CS-23 |
+| [CS-26](CS-26_combat_result_type.md) | Extract `CombatResult` + refactor `CombatEngine` | Medium | **Done** | CS-25 |
+| [CS-27](CS-27_split_event_engine.md) | Split `EventEngine` | Medium | **Done** | CS-20 |
+| [CS-28](CS-28_dedup_movement_engine.md) | Deduplicate `MovementEngine` | Low | **Done** | CS-26 |
+| [CS-29](CS-29_quest_state_enum.md) | Add `QuestState` enum | Low | **Done** | None |
 | [CS-30](CS-30_split_player_commands.md) | Split `PlayerCommandHandlers` | Medium | Open | CS-20, CS-21, CS-23 |
 | [CS-31](CS-31_split_admin_commands.md) | Split `AdminCommandHandlers` | Medium | Open | CS-20, CS-21, CS-23, CS-24 |
 | [CS-32](CS-32_split_channel_event_handlers.md) | Split `ChannelEventHandlers` | Low | Open | CS-22 |

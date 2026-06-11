@@ -175,3 +175,8 @@ Next, please implement CS-25
 Next, do CS-26, CS-27 and CS-28
 
 Okay, if they're quite large then let's take them one at a time
+
+## Update README.md with completed spec statuses
+**Date:** 2026-06-12
+**Prompt:**
+It doesn't look like you've been updating README.md as you've been completing these
