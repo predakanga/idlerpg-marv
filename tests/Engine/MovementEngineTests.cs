@@ -1,6 +1,7 @@
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
@@ -37,9 +38,10 @@ public class MovementEngineTests
             LastTime = 100,
         };
 
-        var combat = new CombatEngine(_state, _config, _bot);
-        var events = new EventEngine(_state, _config, _bot);
-        _engine = new MovementEngine(_state, _config, combat, events, _bot);
+        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        var combat = new CombatEngine(_state, _config, messenger);
+        var events = new EventEngine(_state, _config, messenger);
+        _engine = new MovementEngine(_state, _config, combat, events, messenger);
     }
 
     [Fact]

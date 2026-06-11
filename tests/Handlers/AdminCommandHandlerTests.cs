@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Security;
+using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
@@ -45,9 +46,10 @@ public class AdminCommandHandlerTests
             Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true
         };
 
-        var eventEngine = new EventEngine(_state, _config, _bot);
-        var combatEngine = new CombatEngine(_state, _config, _bot);
-        _handlers = new AdminCommandHandlers(_state, _config, _bot, eventEngine, combatEngine, new PasswordService());
+        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        var eventEngine = new EventEngine(_state, _config, messenger);
+        var combatEngine = new CombatEngine(_state, _config, messenger);
+        _handlers = new AdminCommandHandlers(_state, _config, _bot, eventEngine, combatEngine, new PasswordService(), messenger);
     }
 
     private CommandContext MakeCtx(string nick, string command, params string[] args)
@@ -157,7 +159,7 @@ public class AdminCommandHandlerTests
     {
         var ctx = MakeCtx("Admin", "silent", "2");
         await _handlers.HandleSilent(ctx, CancellationToken.None);
-        Assert.Equal(2, _state.SilentMode);
+        Assert.Equal(SilentModeFlags.Private, _state.SilentMode);
     }
 
     [Fact]
@@ -244,10 +246,12 @@ public class AdminCommandHandlerTests
     public async Task Rehash_Admin_InvokesCallbackAndConfirms()
     {
         var rehashed = false;
+        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         var handlers = new AdminCommandHandlers(_state, _config, _bot,
-            new EventEngine(_state, _config, _bot),
-            new CombatEngine(_state, _config, _bot),
+            new EventEngine(_state, _config, messenger),
+            new CombatEngine(_state, _config, messenger),
             new PasswordService(),
+            messenger,
             onRehash: () => rehashed = true);
 
         var ctx = MakeCtx("Admin", "rehash");

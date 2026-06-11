@@ -4,6 +4,7 @@ using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
@@ -49,8 +50,9 @@ public class ChannelEventHandlerTests
             PrimNick = "IdleBot",
         };
 
-        var questEngine = new QuestEngine(_state, _config, _bot);
-        _handler = new ChannelEventHandlers(_state, _config, _bot, questEngine);
+        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        var questEngine = new QuestEngine(_state, _config, messenger);
+        _handler = new ChannelEventHandlers(_state, _config, _bot, questEngine, messenger);
     }
 
     private static IUser MakeUser(string nick, string hostmask)

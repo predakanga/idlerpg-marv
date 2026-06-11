@@ -1,6 +1,7 @@
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
@@ -43,7 +44,8 @@ public class QuestEngineTests
             PrimNick = "IdleBot",
         };
 
-        _engine = new QuestEngine(_state, _config, _bot);
+        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        _engine = new QuestEngine(_state, _config, messenger);
     }
 
     [Fact]

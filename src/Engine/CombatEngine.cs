@@ -1,5 +1,5 @@
-using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Engine;
 
@@ -10,25 +10,14 @@ public sealed class CombatEngine
 {
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
-    private readonly IBot _bot;
+    private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new combat engine.</summary>
-    public CombatEngine(GameState state, IdleRpgConfig config, IBot bot)
+    public CombatEngine(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
     {
         _state = state;
         _config = config;
-        _bot = bot;
-    }
-
-    private Task ChanMsg(string text, CancellationToken ct) =>
-        (_state.SilentMode & 1) != 0
-            ? Task.CompletedTask
-            : _bot.SendMessageAsync(_config.BotChan, text, ct);
-
-    private Task LoggedChanMsg(string text, CancellationToken ct)
-    {
-        _state.ModLog.Append(text);
-        return ChanMsg(text, ct);
+        _messenger = messenger;
     }
 
     /// <summary>
@@ -47,17 +36,17 @@ public sealed class CombatEngine
         {
             var gain = Math.Max(7, playerOpp.Level / 4);
             var time = (long)(gain / 100.0 * playerU.Next);
-            await LoggedChanMsg($"{u} [{myRoll}/{mySum}] has come upon {opp} [{oppRoll}/{oppSum}] and taken them in combat! {DurationFormatter.Format(time)} is removed from {u}'s clock.", ct);
+            await _messenger.LogAndSendToChannel($"{u} [{myRoll}/{mySum}] has come upon {opp} [{oppRoll}/{oppSum}] and taken them in combat! {DurationFormatter.Format(time)} is removed from {u}'s clock.", ct);
             playerU.Next -= time;
-            await ChanMsg($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
+            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
 
             // Critical strike chance
             if (_state.Rng.Next(35) < 1 && opp != _state.PrimNick)
             {
                 var csGain = (long)((5 + _state.Rng.Next(20)) / 100.0 * playerOpp.Next);
-                await LoggedChanMsg($"{u} has dealt {opp} a Critical Strike! {DurationFormatter.Format(csGain)} is added to {opp}'s clock.", ct);
+                await _messenger.LogAndSendToChannel($"{u} has dealt {opp} a Critical Strike! {DurationFormatter.Format(csGain)} is added to {opp}'s clock.", ct);
                 playerOpp.Next += csGain;
-                await ChanMsg($"{opp} reaches next level in {DurationFormatter.Format(playerOpp.Next)}.", ct);
+                await _messenger.SendToChannel($"{opp} reaches next level in {DurationFormatter.Format(playerOpp.Next)}.", ct);
             }
             // Item steal chance (level 20+)
             else if (_state.Rng.Next(25) < 1 && opp != _state.PrimNick && playerU.Level > 19)
@@ -66,7 +55,7 @@ public sealed class CombatEngine
                 var typeName = slot.DisplayName();
                 if (playerOpp.Items[slot].Level > playerU.Items[slot].Level)
                 {
-                    await LoggedChanMsg($"In the fierce battle, {opp} dropped his level {playerOpp.Items[slot].Level} {typeName}! {u} picks it up, tossing his old level {playerU.Items[slot].Level} {typeName} to {opp}.", ct);
+                    await _messenger.LogAndSendToChannel($"In the fierce battle, {opp} dropped his level {playerOpp.Items[slot].Level} {typeName}! {u} picks it up, tossing his old level {playerU.Items[slot].Level} {typeName} to {opp}.", ct);
                     (playerU.Items[slot], playerOpp.Items[slot]) = (playerOpp.Items[slot], playerU.Items[slot]);
                 }
             }
@@ -75,9 +64,9 @@ public sealed class CombatEngine
         {
             var gain = opp == _state.PrimNick ? 10 : Math.Max(7, playerOpp.Level / 7);
             var time = (long)(gain / 100.0 * playerU.Next);
-            await LoggedChanMsg($"{u} [{myRoll}/{mySum}] has come upon {opp} [{oppRoll}/{oppSum}] and been defeated in combat! {DurationFormatter.Format(time)} is added to {u}'s clock.", ct);
+            await _messenger.LogAndSendToChannel($"{u} [{myRoll}/{mySum}] has come upon {opp} [{oppRoll}/{oppSum}] and been defeated in combat! {DurationFormatter.Format(time)} is added to {u}'s clock.", ct);
             playerU.Next += time;
-            await ChanMsg($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
+            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
         }
     }
 
@@ -108,9 +97,9 @@ public sealed class CombatEngine
         {
             var gain = isBotOpp ? 20 : Math.Max(7, _state.Players[opp].Level / 4);
             var time = (long)(gain / 100.0 * playerU.Next);
-            await LoggedChanMsg($"{u} [{myRoll}/{mySum}] has challenged {opp} [{oppRoll}/{oppSum}] in combat and won! {DurationFormatter.Format(time)} is removed from {u}'s clock.", ct);
+            await _messenger.LogAndSendToChannel($"{u} [{myRoll}/{mySum}] has challenged {opp} [{oppRoll}/{oppSum}] in combat and won! {DurationFormatter.Format(time)} is removed from {u}'s clock.", ct);
             playerU.Next -= time;
-            await ChanMsg($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
+            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
 
             if (!isBotOpp)
             {
@@ -124,9 +113,9 @@ public sealed class CombatEngine
                 if (_state.Rng.Next(csFactor) < 1)
                 {
                     var csGain = (long)((5 + _state.Rng.Next(20)) / 100.0 * _state.Players[opp].Next);
-                    await LoggedChanMsg($"{u} has dealt {opp} a Critical Strike! {DurationFormatter.Format(csGain)} is added to {opp}'s clock.", ct);
+                    await _messenger.LogAndSendToChannel($"{u} has dealt {opp} a Critical Strike! {DurationFormatter.Format(csGain)} is added to {opp}'s clock.", ct);
                     _state.Players[opp].Next += csGain;
-                    await ChanMsg($"{opp} reaches next level in {DurationFormatter.Format(_state.Players[opp].Next)}.", ct);
+                    await _messenger.SendToChannel($"{opp} reaches next level in {DurationFormatter.Format(_state.Players[opp].Next)}.", ct);
                 }
                 else if (_state.Rng.Next(25) < 1 && playerU.Level > 19)
                 {
@@ -134,7 +123,7 @@ public sealed class CombatEngine
                     var typeName = slot.DisplayName();
                     if (_state.Players[opp].Items[slot].Level > playerU.Items[slot].Level)
                     {
-                        await LoggedChanMsg($"In the fierce battle, {opp} dropped his level {_state.Players[opp].Items[slot].Level} {typeName}! {u} picks it up, tossing his old level {playerU.Items[slot].Level} {typeName} to {opp}.", ct);
+                        await _messenger.LogAndSendToChannel($"In the fierce battle, {opp} dropped his level {_state.Players[opp].Items[slot].Level} {typeName}! {u} picks it up, tossing his old level {playerU.Items[slot].Level} {typeName} to {opp}.", ct);
                         (playerU.Items[slot], _state.Players[opp].Items[slot]) = (_state.Players[opp].Items[slot], playerU.Items[slot]);
                     }
                 }
@@ -144,9 +133,9 @@ public sealed class CombatEngine
         {
             var gain = isBotOpp ? 10 : Math.Max(7, _state.Players[opp].Level / 7);
             var time = (long)(gain / 100.0 * playerU.Next);
-            await LoggedChanMsg($"{u} [{myRoll}/{mySum}] has challenged {opp} [{oppRoll}/{oppSum}] in combat and lost! {DurationFormatter.Format(time)} is added to {u}'s clock.", ct);
+            await _messenger.LogAndSendToChannel($"{u} [{myRoll}/{mySum}] has challenged {opp} [{oppRoll}/{oppSum}] in combat and lost! {DurationFormatter.Format(time)} is added to {u}'s clock.", ct);
             playerU.Next += time;
-            await ChanMsg($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
+            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
         }
     }
 
@@ -203,14 +192,14 @@ public sealed class CombatEngine
 
         if (myRoll >= oppRoll)
         {
-            await LoggedChanMsg($"{rotated[0].Name}, {rotated[1].Name} and {rotated[2].Name} [{myRoll}/{mySum}] have team battled {rotated[3].Name}, {rotated[4].Name} and {rotated[5].Name} [{oppRoll}/{oppSum}] at [{x},{y}] and won! {DurationFormatter.Format(gain)} is removed from their clocks.", ct);
+            await _messenger.LogAndSendToChannel($"{rotated[0].Name}, {rotated[1].Name} and {rotated[2].Name} [{myRoll}/{mySum}] have team battled {rotated[3].Name}, {rotated[4].Name} and {rotated[5].Name} [{oppRoll}/{oppSum}] at [{x},{y}] and won! {DurationFormatter.Format(gain)} is removed from their clocks.", ct);
             rotated[0].Next -= gain;
             rotated[1].Next -= gain;
             rotated[2].Next -= gain;
         }
         else
         {
-            await LoggedChanMsg($"{rotated[0].Name}, {rotated[1].Name} and {rotated[2].Name} [{myRoll}/{mySum}] have team battled {rotated[3].Name}, {rotated[4].Name} and {rotated[5].Name} [{oppRoll}/{oppSum}] at [{x},{y}] and lost! {DurationFormatter.Format(gain)} is added to their clocks.", ct);
+            await _messenger.LogAndSendToChannel($"{rotated[0].Name}, {rotated[1].Name} and {rotated[2].Name} [{myRoll}/{mySum}] have team battled {rotated[3].Name}, {rotated[4].Name} and {rotated[5].Name} [{oppRoll}/{oppSum}] at [{x},{y}] and lost! {DurationFormatter.Format(gain)} is added to their clocks.", ct);
             rotated[0].Next += gain;
             rotated[1].Next += gain;
             rotated[2].Next += gain;

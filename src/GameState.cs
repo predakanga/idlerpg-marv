@@ -36,7 +36,7 @@ public sealed class GameState
     public bool PauseMode { get; set; }
 
     /// <summary>Silent mode override (0-3). Defaults from config.</summary>
-    public int SilentMode { get; set; }
+    public SilentModeFlags SilentMode { get; set; }
 
     /// <summary>Bans auto-set by the bot, to be removed after 1 hour.</summary>
     public List<string> Bans { get; } = [];

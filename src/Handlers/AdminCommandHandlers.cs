@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Persistence;
 using Marv.Plugins.IdleRpg.Security;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Handlers;
 
@@ -22,10 +23,11 @@ public sealed class AdminCommandHandlers
     private readonly EventEngine _events;
     private readonly CombatEngine _combat;
     private readonly PasswordService _passwords;
+    private readonly IChannelMessenger _messenger;
     private readonly Action? _onRehash;
 
     /// <summary>Creates a new handler instance.</summary>
-    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat, PasswordService passwords, Action? onRehash = null)
+    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat, PasswordService passwords, IChannelMessenger messenger, Action? onRehash = null)
     {
         _state = state;
         _config = config;
@@ -33,16 +35,9 @@ public sealed class AdminCommandHandlers
         _events = events;
         _combat = combat;
         _passwords = passwords;
+        _messenger = messenger;
         _onRehash = onRehash;
     }
-
-    private Task Privmsg(string nick, string text, CancellationToken ct) =>
-        _bot.SendMessageAsync(nick, text, ct);
-
-    private Task ChanMsg(string text, CancellationToken ct) =>
-        (_state.SilentMode & 1) != 0
-            ? Task.CompletedTask
-            : _bot.SendMessageAsync(_config.BotChan, text, ct);
 
     /// <summary>Handles the DEL command.</summary>
     public async Task HandleDel(CommandContext ctx, CancellationToken ct)
@@ -52,24 +47,24 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You don't have access to DEL.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to DEL.", ct);
             return;
         }
 
         if (ctx.Args.Count < 1)
         {
-            await Privmsg(nick, "Try: DEL <char name>", ct);
+            await _messenger.SendToUser(nick, "Try: DEL <char name>", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[0]))
         {
-            await Privmsg(nick, $"No such account {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such account {ctx.Args[0]}.", ct);
             return;
         }
 
         _state.Players.Remove(ctx.Args[0]);
-        await ChanMsg($"Account {ctx.Args[0]} removed by {ctx.Sender.Hostmask}.", ct);
+        await _messenger.SendToChannel($"Account {ctx.Args[0]} removed by {ctx.Sender.Hostmask}.", ct);
     }
 
     /// <summary>Handles the DELOLD command.</summary>
@@ -80,13 +75,13 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You don't have access to DELOLD.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to DELOLD.", ct);
             return;
         }
 
         if (ctx.Args.Count < 1 || !double.TryParse(ctx.Args[0], out var days))
         {
-            await Privmsg(nick, "Try: DELOLD <# of days>", ct);
+            await _messenger.SendToUser(nick, "Try: DELOLD <# of days>", ct);
             return;
         }
 
@@ -100,7 +95,7 @@ public sealed class AdminCommandHandlers
         foreach (var key in toRemove)
             _state.Players.Remove(key);
 
-        await ChanMsg($"{toRemove.Count} accounts not accessed in the last {ctx.Args[0]} days removed by {ctx.Sender.Hostmask}.", ct);
+        await _messenger.SendToChannel($"{toRemove.Count} accounts not accessed in the last {ctx.Args[0]} days removed by {ctx.Sender.Hostmask}.", ct);
     }
 
     /// <summary>Handles the MKADMIN command.</summary>
@@ -112,24 +107,24 @@ public sealed class AdminCommandHandlers
         if (!_state.HasAccess(username) ||
             (_config.OwnerAddOnly && _config.Owner != username))
         {
-            await Privmsg(nick, "You don't have access to MKADMIN.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to MKADMIN.", ct);
             return;
         }
 
         if (ctx.Args.Count < 1)
         {
-            await Privmsg(nick, "Try: MKADMIN <char name>", ct);
+            await _messenger.SendToUser(nick, "Try: MKADMIN <char name>", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[0]))
         {
-            await Privmsg(nick, $"No such account {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such account {ctx.Args[0]}.", ct);
             return;
         }
 
         _state.Players[ctx.Args[0]].IsAdmin = true;
-        await Privmsg(nick, $"Account {ctx.Args[0]} is now a bot admin.", ct);
+        await _messenger.SendToUser(nick, $"Account {ctx.Args[0]} is now a bot admin.", ct);
     }
 
     /// <summary>Handles the DELADMIN command.</summary>
@@ -141,30 +136,30 @@ public sealed class AdminCommandHandlers
         if (!_state.HasAccess(username) ||
             (_config.OwnerDelOnly && _config.Owner != username))
         {
-            await Privmsg(nick, "You don't have access to DELADMIN.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to DELADMIN.", ct);
             return;
         }
 
         if (ctx.Args.Count < 1)
         {
-            await Privmsg(nick, "Try: DELADMIN <char name>", ct);
+            await _messenger.SendToUser(nick, "Try: DELADMIN <char name>", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[0]))
         {
-            await Privmsg(nick, $"No such account {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such account {ctx.Args[0]}.", ct);
             return;
         }
 
         if (ctx.Args[0] == _config.Owner)
         {
-            await Privmsg(nick, "Cannot DELADMIN owner account.", ct);
+            await _messenger.SendToUser(nick, "Cannot DELADMIN owner account.", ct);
             return;
         }
 
         _state.Players[ctx.Args[0]].IsAdmin = false;
-        await Privmsg(nick, $"Account {ctx.Args[0]} is no longer a bot admin.", ct);
+        await _messenger.SendToUser(nick, $"Account {ctx.Args[0]} is no longer a bot admin.", ct);
     }
 
     /// <summary>Handles the HOG (Hand of God) command.</summary>
@@ -175,11 +170,11 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You don't have access to HOG.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to HOG.", ct);
             return;
         }
 
-        await ChanMsg($"{nick} has summoned the Hand of God.", ct);
+        await _messenger.SendToChannel($"{nick} has summoned the Hand of God.", ct);
         await _events.HandOfGod(ct);
     }
 
@@ -191,24 +186,24 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You don't have access to CHPASS.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to CHPASS.", ct);
             return;
         }
 
         if (ctx.Args.Count < 2)
         {
-            await Privmsg(nick, "Try: CHPASS <char name> <new pass>", ct);
+            await _messenger.SendToUser(nick, "Try: CHPASS <char name> <new pass>", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[0]))
         {
-            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
         _state.Players[ctx.Args[0]].Pass = _passwords.HashPassword(ctx.Args[1]);
-        await Privmsg(nick, $"Password for {ctx.Args[0]} changed.", ct);
+        await _messenger.SendToUser(nick, $"Password for {ctx.Args[0]} changed.", ct);
     }
 
     /// <summary>Handles the CHUSER command.</summary>
@@ -219,25 +214,25 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You don't have access to CHUSER.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to CHUSER.", ct);
             return;
         }
 
         if (ctx.Args.Count < 2)
         {
-            await Privmsg(nick, "Try: CHUSER <char name> <new char name>", ct);
+            await _messenger.SendToUser(nick, "Try: CHUSER <char name> <new char name>", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[0]))
         {
-            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
         if (_state.Players.ContainsKey(ctx.Args[1]))
         {
-            await Privmsg(nick, $"Username {ctx.Args[1]} is already taken.", ct);
+            await _messenger.SendToUser(nick, $"Username {ctx.Args[1]} is already taken.", ct);
             return;
         }
 
@@ -245,7 +240,7 @@ public sealed class AdminCommandHandlers
         _state.Players.Remove(ctx.Args[0]);
         player.Name = ctx.Args[1];
         _state.Players[ctx.Args[1]] = player;
-        await Privmsg(nick, $"Username for {ctx.Args[0]} changed to {ctx.Args[1]}.", ct);
+        await _messenger.SendToUser(nick, $"Username for {ctx.Args[0]} changed to {ctx.Args[1]}.", ct);
     }
 
     /// <summary>Handles the CHCLASS command.</summary>
@@ -256,25 +251,25 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You don't have access to CHCLASS.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to CHCLASS.", ct);
             return;
         }
 
         if (ctx.Args.Count < 2)
         {
-            await Privmsg(nick, "Try: CHCLASS <char name> <new char class>", ct);
+            await _messenger.SendToUser(nick, "Try: CHCLASS <char name> <new char class>", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[0]))
         {
-            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
         var newClass = string.Join(" ", ctx.Args.Skip(1));
         _state.Players[ctx.Args[0]].Class = newClass;
-        await Privmsg(nick, $"Class for {ctx.Args[0]} changed to {newClass}.", ct);
+        await _messenger.SendToUser(nick, $"Class for {ctx.Args[0]} changed to {newClass}.", ct);
     }
 
     /// <summary>Handles the PUSH command.</summary>
@@ -285,32 +280,32 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You don't have access to PUSH.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to PUSH.", ct);
             return;
         }
 
         if (ctx.Args.Count < 2 || !long.TryParse(ctx.Args[1], out var seconds))
         {
-            await Privmsg(nick, "Try: PUSH <char name> <seconds>", ct);
+            await _messenger.SendToUser(nick, "Try: PUSH <char name> <seconds>", ct);
             return;
         }
 
         if (!_state.Players.TryGetValue(ctx.Args[0], out var player))
         {
-            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
         if (seconds > player.Next)
         {
-            await Privmsg(nick, $"Time to level for {ctx.Args[0]} ({player.Next}s) is lower than {seconds}; setting TTL to 0.", ct);
-            await ChanMsg($"{nick} has pushed {ctx.Args[0]} {player.Next} seconds toward level {player.Level + 1}", ct);
+            await _messenger.SendToUser(nick, $"Time to level for {ctx.Args[0]} ({player.Next}s) is lower than {seconds}; setting TTL to 0.", ct);
+            await _messenger.SendToChannel($"{nick} has pushed {ctx.Args[0]} {player.Next} seconds toward level {player.Level + 1}", ct);
             player.Next = 0;
         }
         else
         {
             player.Next -= seconds;
-            await ChanMsg($"{nick} has pushed {ctx.Args[0]} {seconds} seconds toward level {player.Level + 1}. {ctx.Args[0]} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
+            await _messenger.SendToChannel($"{nick} has pushed {ctx.Args[0]} {seconds} seconds toward level {player.Level + 1}. {ctx.Args[0]} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
         }
     }
 
@@ -322,12 +317,12 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to PAUSE.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to PAUSE.", ct);
             return;
         }
 
         _state.PauseMode = !_state.PauseMode;
-        await Privmsg(nick, $"PAUSE_MODE set to {(_state.PauseMode ? 1 : 0)}.", ct);
+        await _messenger.SendToUser(nick, $"PAUSE_MODE set to {(_state.PauseMode ? 1 : 0)}.", ct);
     }
 
     /// <summary>Handles the SILENT command.</summary>
@@ -338,18 +333,18 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to SILENT.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to SILENT.", ct);
             return;
         }
 
         if (ctx.Args.Count < 1 || !int.TryParse(ctx.Args[0], out var mode) || mode < 0 || mode > 3)
         {
-            await Privmsg(nick, "Try: SILENT <mode>", ct);
+            await _messenger.SendToUser(nick, "Try: SILENT <mode>", ct);
             return;
         }
 
-        _state.SilentMode = mode;
-        await Privmsg(nick, $"SILENT_MODE set to {_state.SilentMode}.", ct);
+        _state.SilentMode = (SilentModeFlags)mode;
+        await _messenger.SendToUser(nick, $"SILENT_MODE set to {(int)_state.SilentMode}.", ct);
     }
 
     /// <summary>Handles the BACKUP command.</summary>
@@ -360,13 +355,13 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to BACKUP.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to BACKUP.", ct);
             return;
         }
 
         var ts = _state.Clock.Now;
         DatabaseBackup.Backup(_config.DbFile, _config.ItemDbFile, ts);
-        await Privmsg(nick, $"{_config.DbFile} copied to .dbbackup/{_config.DbFile}{ts}", ct);
+        await _messenger.SendToUser(nick, $"{_config.DbFile} copied to .dbbackup/{_config.DbFile}{ts}", ct);
     }
 
     /// <summary>Handles the RELOADDB command.</summary>
@@ -377,18 +372,18 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to RELOADDB.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to RELOADDB.", ct);
             return;
         }
 
         if (!_state.PauseMode)
         {
-            await Privmsg(nick, "ERROR: Can only use LOADDB while in PAUSE mode.", ct);
+            await _messenger.SendToUser(nick, "ERROR: Can only use LOADDB while in PAUSE mode.", ct);
             return;
         }
 
         _state.Players = PlayerDatabase.Load(_config.DbFile);
-        await Privmsg(nick, $"Reread player database file; {_state.Players.Count} accounts loaded.", ct);
+        await _messenger.SendToUser(nick, $"Reread player database file; {_state.Players.Count} accounts loaded.", ct);
     }
 
     /// <summary>Handles the DIE command.</summary>
@@ -399,7 +394,7 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to DIE.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to DIE.", ct);
             return;
         }
 
@@ -415,7 +410,7 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to RESTART.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to RESTART.", ct);
             return;
         }
 
@@ -431,13 +426,13 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to JUMP.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to JUMP.", ct);
             return;
         }
 
         if (ctx.Args.Count < 1)
         {
-            await Privmsg(nick, "Try: JUMP <server[:port]>", ct);
+            await _messenger.SendToUser(nick, "Try: JUMP <server[:port]>", ct);
             return;
         }
 
@@ -453,13 +448,13 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to CLEARQ.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to CLEARQ.", ct);
             return;
         }
 
         await _bot.ClearOutboundQueueAsync(ct);
-        await ChanMsg($"Outgoing message queue cleared by {ctx.Sender.Hostmask}.", ct);
-        await Privmsg(nick, "Outgoing message queue cleared.", ct);
+        await _messenger.SendToChannel($"Outgoing message queue cleared by {ctx.Sender.Hostmask}.", ct);
+        await _messenger.SendToUser(nick, "Outgoing message queue cleared.", ct);
     }
 
     /// <summary>Handles the IRC command (raw IRC).</summary>
@@ -470,11 +465,11 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access loser.", ct);
+            await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
         }
 
-        await Privmsg(nick, "Okay.", ct);
+        await _messenger.SendToUser(nick, "Okay.", ct);
         var parts = ctx.ArgString.Split(' ', 2);
         var cmd = parts[0];
         var parms = parts.Length > 1 ? [parts[1]] : Array.Empty<string>();
@@ -489,11 +484,11 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access loser.", ct);
+            await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
         }
 
-        await Privmsg(nick, "Okay.", ct);
+        await _messenger.SendToUser(nick, "Okay.", ct);
 
         var top = string.Join(" ",
             _state.Players
@@ -513,7 +508,7 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access loser.", ct);
+            await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
         }
 
@@ -521,13 +516,13 @@ public sealed class AdminCommandHandlers
             !int.TryParse(ctx.Args[1], out var x) ||
             !int.TryParse(ctx.Args[2], out var y))
         {
-            await Privmsg(nick, "Try: MOVE <char name> <x> <y>", ct);
+            await _messenger.SendToUser(nick, "Try: MOVE <char name> <x> <y>", ct);
             return;
         }
 
         if (!_state.Players.TryGetValue(ctx.Args[0], out var player))
         {
-            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
@@ -535,7 +530,7 @@ public sealed class AdminCommandHandlers
         var oldY = player.Y;
         player.X = x;
         player.Y = y;
-        await Privmsg(nick, $"{ctx.Args[0]} moved from [{oldX},{oldY}] to [{x},{y}].", ct);
+        await _messenger.SendToUser(nick, $"{ctx.Args[0]} moved from [{oldX},{oldY}] to [{x},{y}].", ct);
     }
 
     /// <summary>Handles the PIT command (force two players to fight).</summary>
@@ -546,25 +541,25 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access loser.", ct);
+            await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
         }
 
         if (ctx.Args.Count < 2)
         {
-            await Privmsg(nick, "Try: PIT <char name 1> <char name 2>", ct);
+            await _messenger.SendToUser(nick, "Try: PIT <char name 1> <char name 2>", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[0]))
         {
-            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[1]))
         {
-            await Privmsg(nick, $"No such username {ctx.Args[1]}.", ct);
+            await _messenger.SendToUser(nick, $"No such username {ctx.Args[1]}.", ct);
             return;
         }
 
@@ -578,17 +573,17 @@ public sealed class AdminCommandHandlers
 
         if (ctx.Args.Count < 1)
         {
-            await Privmsg(nick, "Try: FIGHT <Player>", ct);
+            await _messenger.SendToUser(nick, "Try: FIGHT <Player>", ct);
             return;
         }
 
         if (!_state.Players.ContainsKey(ctx.Args[0]))
         {
-            await Privmsg(nick, $"No such username {ctx.Args[0]}.", ct);
+            await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
-        await Privmsg(nick, "You are not eligible to use FIGHT.", ct);
+        await _messenger.SendToUser(nick, "You are not eligible to use FIGHT.", ct);
     }
 
     /// <summary>Handles the TELEPORT command (stub, always "not eligible").</summary>
@@ -600,11 +595,11 @@ public sealed class AdminCommandHandlers
             !int.TryParse(ctx.Args[0], out _) ||
             !int.TryParse(ctx.Args[1], out _))
         {
-            await Privmsg(nick, "Try: TELEPORT <x> <y>", ct);
+            await _messenger.SendToUser(nick, "Try: TELEPORT <x> <y>", ct);
             return;
         }
 
-        await Privmsg(nick, "You are not eligible to use TELEPORT.", ct);
+        await _messenger.SendToUser(nick, "You are not eligible to use TELEPORT.", ct);
     }
 
     /// <summary>Handles the REHASH command.</summary>
@@ -615,11 +610,11 @@ public sealed class AdminCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You don't have access to REHASH.", ct);
+            await _messenger.SendToUser(nick, "You don't have access to REHASH.", ct);
             return;
         }
 
         _onRehash?.Invoke();
-        await Privmsg(nick, "Reread config file.", ct);
+        await _messenger.SendToUser(nick, "Reread config file.", ct);
     }
 }

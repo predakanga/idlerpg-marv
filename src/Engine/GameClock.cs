@@ -1,6 +1,7 @@
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Persistence;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Engine;
 
@@ -13,6 +14,7 @@ public sealed class GameClock
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
+    private readonly IChannelMessenger _messenger;
     private readonly EventEngine _events;
     private readonly CombatEngine _combat;
     private readonly MovementEngine _movement;
@@ -23,6 +25,7 @@ public sealed class GameClock
         GameState state,
         IdleRpgConfig config,
         IBot bot,
+        IChannelMessenger messenger,
         EventEngine events,
         CombatEngine combat,
         MovementEngine movement,
@@ -31,16 +34,12 @@ public sealed class GameClock
         _state = state;
         _config = config;
         _bot = bot;
+        _messenger = messenger;
         _events = events;
         _combat = combat;
         _movement = movement;
         _quest = quest;
     }
-
-    private Task ChanMsg(string text, CancellationToken ct) =>
-        (_state.SilentMode & 1) != 0
-            ? Task.CompletedTask
-            : _bot.SendMessageAsync(_config.BotChan, text, ct);
 
     /// <summary>Runs one game tick.</summary>
     public async Task Tick(CancellationToken ct)
@@ -117,12 +116,12 @@ public sealed class GameClock
                 .ToList();
 
             if (sorted.Count > 0)
-                await ChanMsg("IdleRPG Top Players:", ct);
+                await _messenger.SendToChannel("IdleRPG Top Players:", ct);
 
             for (var i = 0; i < Math.Min(5, sorted.Count); i++)
             {
                 var (name, p) = sorted[i];
-                await ChanMsg($"{name}, the level {p.Level} {p.Class}, is #{i + 1}! Next level in {DurationFormatter.Format(p.Next)}.", ct);
+                await _messenger.SendToChannel($"{name}, the level {p.Level} {p.Class}, is #{i + 1}! Next level in {DurationFormatter.Format(p.Next)}.", ct);
             }
 
             // Update topic
@@ -167,7 +166,7 @@ public sealed class GameClock
         // Every 10 minutes in pause mode: warn
         if (report % 600 < oldReport % 600 && _state.PauseMode)
         {
-            await ChanMsg("WARNING: Cannot write database in PAUSE mode!", ct);
+            await _messenger.SendToChannel("WARNING: Cannot write database in PAUSE mode!", ct);
         }
     }
 
@@ -195,7 +194,7 @@ public sealed class GameClock
                 player.Level++;
                 player.Next += ttl;
 
-                await ChanMsg($"{name}, the {player.Class}, has attained level {player.Level}! Next level in {DurationFormatter.Format(ttl)}.", ct);
+                await _messenger.SendToChannel($"{name}, the {player.Class}, has attained level {player.Level}! Next level in {DurationFormatter.Format(ttl)}.", ct);
 
                 await _events.FindItem(name, ct);
                 await _combat.ChallengeOpp(name, ct);

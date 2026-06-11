@@ -1,5 +1,5 @@
-using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Engine;
 
@@ -11,17 +11,17 @@ public sealed class EventEngine
 {
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
-    private readonly IBot _bot;
+    private readonly IChannelMessenger _messenger;
 
     private List<string> _calamityTexts = [];
     private List<string> _godsendTexts = [];
 
     /// <summary>Creates a new event engine.</summary>
-    public EventEngine(GameState state, IdleRpgConfig config, IBot bot)
+    public EventEngine(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
     {
         _state = state;
         _config = config;
-        _bot = bot;
+        _messenger = messenger;
     }
 
     /// <summary>Loads event text from the events file.</summary>
@@ -42,20 +42,6 @@ public sealed class EventEngine
         }
     }
 
-    private Task ChanMsg(string text, CancellationToken ct) =>
-        (_state.SilentMode & 1) != 0
-            ? Task.CompletedTask
-            : _bot.SendMessageAsync(_config.BotChan, text, ct);
-
-    private Task LoggedChanMsg(string text, CancellationToken ct)
-    {
-        _state.ModLog.Append(text);
-        return ChanMsg(text, ct);
-    }
-
-    private Task Notice(string nick, string text, CancellationToken ct) =>
-        _bot.SendNoticeAsync(nick, text, ct);
-
     /// <summary>Hand of God: random player gains or loses 5-75% of TTL.</summary>
     public async Task HandOfGod(CancellationToken ct)
     {
@@ -68,16 +54,16 @@ public sealed class EventEngine
 
         if (win)
         {
-            await LoggedChanMsg($"Verily I say unto thee, the Heavens have burst forth, and the blessed hand of God carried {player.Name} {DurationFormatter.Format(time)} toward level {player.Level + 1}.", ct);
+            await _messenger.LogAndSendToChannel($"Verily I say unto thee, the Heavens have burst forth, and the blessed hand of God carried {player.Name} {DurationFormatter.Format(time)} toward level {player.Level + 1}.", ct);
             player.Next -= time;
         }
         else
         {
-            await LoggedChanMsg($"Thereupon He stretched out His little finger among them and consumed {player.Name} with fire, slowing the heathen {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
+            await _messenger.LogAndSendToChannel($"Thereupon He stretched out His little finger among them and consumed {player.Name} with fire, slowing the heathen {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
             player.Next += time;
         }
 
-        await ChanMsg($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
+        await _messenger.SendToChannel($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
     }
 
     /// <summary>Calamity: random bad event (90% text, 10% item degradation).</summary>
@@ -96,9 +82,9 @@ public sealed class EventEngine
         {
             var time = (long)((5 + _state.Rng.Next(8)) / 100.0 * player.Next);
             var text = PickRandom(_calamityTexts) ?? "experienced a terrible calamity";
-            await LoggedChanMsg($"{player.Name} {text}. This terrible calamity has slowed them {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
+            await _messenger.LogAndSendToChannel($"{player.Name} {text}. This terrible calamity has slowed them {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
             player.Next += time;
-            await ChanMsg($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
+            await _messenger.SendToChannel($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
         }
     }
 
@@ -118,7 +104,7 @@ public sealed class EventEngine
             _ => $"{player.Name} burned a hole through his leggings while ironing them! {player.Name}'s {typeName} loses 10% of its effectiveness.",
         };
 
-        await LoggedChanMsg(msg, ct);
+        await _messenger.LogAndSendToChannel(msg, ct);
 
         var current = player.Items[slot];
         player.Items[slot] = new ItemLevel((int)(current.Level * 0.9), current.Tag);
@@ -140,9 +126,9 @@ public sealed class EventEngine
         {
             var time = (long)((5 + _state.Rng.Next(8)) / 100.0 * player.Next);
             var text = PickRandom(_godsendTexts) ?? "experienced a wondrous godsend";
-            await LoggedChanMsg($"{player.Name} {text}! This wondrous godsend has accelerated them {DurationFormatter.Format(time)} towards level {player.Level + 1}.", ct);
+            await _messenger.LogAndSendToChannel($"{player.Name} {text}! This wondrous godsend has accelerated them {DurationFormatter.Format(time)} towards level {player.Level + 1}.", ct);
             player.Next -= time;
-            await ChanMsg($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
+            await _messenger.SendToChannel($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
         }
     }
 
@@ -162,7 +148,7 @@ public sealed class EventEngine
             _ => $"The local wizard imbued {player.Name}'s pants with a Spirit of Fortitude! {player.Name}'s {typeName} gains 10% effectiveness.",
         };
 
-        await LoggedChanMsg(msg, ct);
+        await _messenger.LogAndSendToChannel(msg, ct);
 
         var current = player.Items[slot];
         player.Items[slot] = new ItemLevel((int)(current.Level * 1.1), current.Tag);
@@ -180,13 +166,13 @@ public sealed class EventEngine
             good.RemoveAt(_state.Rng.Next(good.Count));
 
         var gain = 5 + _state.Rng.Next(8);
-        await LoggedChanMsg($"{good[0].Name} and {good[1].Name} have not let the iniquities of evil men poison them. Together have they prayed to their god, and it is his light that now shines upon them. {gain}% of their time is removed from their clocks.", ct);
+        await _messenger.LogAndSendToChannel($"{good[0].Name} and {good[1].Name} have not let the iniquities of evil men poison them. Together have they prayed to their god, and it is his light that now shines upon them. {gain}% of their time is removed from their clocks.", ct);
 
         good[0].Next = (long)(good[0].Next * (1 - gain / 100.0));
         good[1].Next = (long)(good[1].Next * (1 - gain / 100.0));
 
-        await ChanMsg($"{good[0].Name} reaches next level in {DurationFormatter.Format(good[0].Next)}.", ct);
-        await ChanMsg($"{good[1].Name} reaches next level in {DurationFormatter.Format(good[1].Next)}.", ct);
+        await _messenger.SendToChannel($"{good[0].Name} reaches next level in {DurationFormatter.Format(good[0].Next)}.", ct);
+        await _messenger.SendToChannel($"{good[1].Name} reaches next level in {DurationFormatter.Format(good[1].Next)}.", ct);
     }
 
     /// <summary>Evilness: evil player steals item (50%) or gets punished (50%).</summary>
@@ -215,20 +201,20 @@ public sealed class EventEngine
                 var temp = me.Items[slot];
                 me.Items[slot] = target.Items[slot];
                 target.Items[slot] = temp;
-                await LoggedChanMsg($"{me.Name} stole {target.Name}'s level {me.Items[slot].Level} {typeName} while they were sleeping! {me.Name} leaves his old level {target.Items[slot].Level} {typeName} behind, which {target.Name} then takes.", ct);
+                await _messenger.LogAndSendToChannel($"{me.Name} stole {target.Name}'s level {me.Items[slot].Level} {typeName} while they were sleeping! {me.Name} leaves his old level {target.Items[slot].Level} {typeName} behind, which {target.Name} then takes.", ct);
             }
             else
             {
-                await Notice(me.Nick, $"You made to steal {target.Name}'s {typeName}, but realized it was lower level than your own. You creep back into the shadows.", ct);
+                await _messenger.NoticeUser(me.Nick, $"You made to steal {target.Name}'s {typeName}, but realized it was lower level than your own. You creep back into the shadows.", ct);
             }
         }
         else
         {
             var gain = 1 + _state.Rng.Next(5);
             var penalty = (long)(me.Next * (gain / 100.0));
-            await LoggedChanMsg($"{me.Name} is forsaken by his evil god. {DurationFormatter.Format(penalty)} is added to his clock.", ct);
+            await _messenger.LogAndSendToChannel($"{me.Name} is forsaken by his evil god. {DurationFormatter.Format(penalty)} is added to his clock.", ct);
             me.Next = (long)(me.Next * (1 + gain / 100.0));
-            await ChanMsg($"{me.Name} reaches next level in {DurationFormatter.Format(me.Next)}.", ct);
+            await _messenger.SendToChannel($"{me.Name} reaches next level in {DurationFormatter.Format(me.Next)}.", ct);
         }
     }
 
@@ -295,7 +281,7 @@ public sealed class EventEngine
         else
             msg = $"The war between the four parts of the realm {winnerText}{loserText}.{neutralText}";
 
-        await LoggedChanMsg(msg, ct);
+        await _messenger.LogAndSendToChannel(msg, ct);
 
         foreach (var p in online)
         {
@@ -401,7 +387,7 @@ public sealed class EventEngine
         }
         else
         {
-            await Notice(player.Nick, $"You found a level {level} {typeName}. Your current {typeName} is level {player.Items[slot].Level}, so it seems Luck is against you. You toss the {typeName}.", ct);
+            await _messenger.NoticeUser(player.Nick, $"You found a level {level} {typeName}. Your current {typeName} is level {player.Items[slot].Level}, so it seems Luck is against you. You toss the {typeName}.", ct);
             DropItem(player, slot, new ItemLevel(level));
         }
     }
@@ -423,7 +409,7 @@ public sealed class EventEngine
             _ => $"You found a level {newLevel} {typeName}! Your current {typeName} is only level {player.Items[slot].Level}, so it seems Luck is with you!",
         };
 
-        await Notice(player.Nick, msg, ct);
+        await _messenger.NoticeUser(player.Nick, msg, ct);
 
         DropItem(player, slot, player.Items[slot]);
         player.Items[slot] = newLevel;

@@ -1,9 +1,9 @@
-using System.Text.RegularExpressions;
 using Marv.Core.Platform;
 using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Security;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Handlers;
 
@@ -19,30 +19,18 @@ public sealed class PlayerCommandHandlers
     private readonly IBot _bot;
     private readonly QuestEngine _quest;
     private readonly PasswordService _passwords;
+    private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new handler instance.</summary>
-    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest, PasswordService passwords)
+    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest, PasswordService passwords, IChannelMessenger messenger)
     {
         _state = state;
         _config = config;
         _bot = bot;
         _quest = quest;
         _passwords = passwords;
+        _messenger = messenger;
     }
-
-    /// <summary>Sends a PRIVMSG to the user.</summary>
-    private Task Privmsg(string nick, string text, CancellationToken ct) =>
-        _bot.SendMessageAsync(nick, text, ct);
-
-    /// <summary>Sends a NOTICE to the user.</summary>
-    private Task Notice(string nick, string text, CancellationToken ct) =>
-        _bot.SendNoticeAsync(nick, text, ct);
-
-    /// <summary>Sends a PRIVMSG to the game channel.</summary>
-    private Task ChanMsg(string text, CancellationToken ct) =>
-        (_state.SilentMode & 1) != 0
-            ? Task.CompletedTask
-            : _bot.SendMessageAsync(_config.BotChan, text, ct);
 
     /// <summary>
     /// Handles the REGISTER command.
@@ -55,14 +43,14 @@ public sealed class PlayerCommandHandlers
 
         if (username is not null)
         {
-            await Privmsg(nick, $"Sorry, you are already online as {username}.", ct);
+            await _messenger.SendToUser(nick, $"Sorry, you are already online as {username}.", ct);
             return;
         }
 
         if (ctx.Args.Count < 3)
         {
-            await Privmsg(nick, "Try: REGISTER <char name> <password> <class>", ct);
-            await Privmsg(nick, "IE : REGISTER Poseidon MyPassword God of the Sea", ct);
+            await _messenger.SendToUser(nick, "Try: REGISTER <char name> <password> <class>", ct);
+            await _messenger.SendToUser(nick, "IE : REGISTER Poseidon MyPassword God of the Sea", ct);
             return;
         }
 
@@ -72,70 +60,70 @@ public sealed class PlayerCommandHandlers
 
         if (_state.PauseMode)
         {
-            await Privmsg(nick, "Sorry, new accounts may not be registered while the bot is in pause mode; please wait a few minutes and try again.", ct);
+            await _messenger.SendToUser(nick, "Sorry, new accounts may not be registered while the bot is in pause mode; please wait a few minutes and try again.", ct);
             return;
         }
 
         if (_state.Players.ContainsKey(charName) ||
             (_config.CaseMatters && _state.Players.Keys.Any(k => string.Equals(k, charName, StringComparison.OrdinalIgnoreCase))))
         {
-            await Privmsg(nick, "Sorry, that character name is already in use.", ct);
+            await _messenger.SendToUser(nick, "Sorry, that character name is already in use.", ct);
             return;
         }
 
         if (string.Equals(charName, _bot.Self.Nick, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(charName, _state.PrimNick, StringComparison.OrdinalIgnoreCase))
         {
-            await Privmsg(nick, "Sorry, that character name cannot be registered.", ct);
+            await _messenger.SendToUser(nick, "Sorry, that character name cannot be registered.", ct);
             return;
         }
 
         if (!_state.OnChan.ContainsKey(nick))
         {
-            await Privmsg(nick, $"Sorry, you're not in {_config.BotChan}.", ct);
+            await _messenger.SendToUser(nick, $"Sorry, you're not in {_config.BotChan}.", ct);
             return;
         }
 
         if (charName.Length is > 16 or < 1)
         {
-            await Privmsg(nick, "Sorry, character names must be < 17 and > 0 chars long.", ct);
+            await _messenger.SendToUser(nick, "Sorry, character names must be < 17 and > 0 chars long.", ct);
             return;
         }
 
         if (charName.StartsWith('#'))
         {
-            await Privmsg(nick, "Sorry, character names may not begin with #.", ct);
+            await _messenger.SendToUser(nick, "Sorry, character names may not begin with #.", ct);
             return;
         }
 
         if (charName.Contains('\x01'))
         {
-            await Privmsg(nick, "Sorry, character names may not include character \\001.", ct);
+            await _messenger.SendToUser(nick, "Sorry, character names may not include character \\001.", ct);
             return;
         }
 
         if (_config.NoCcodes && (HasControlCodes(charName) || HasControlCodes(charClass)))
         {
-            await Privmsg(nick, "Sorry, neither character names nor classes may include control codes.", ct);
+            await _messenger.SendToUser(nick, "Sorry, neither character names nor classes may include control codes.", ct);
             return;
         }
 
         if (_config.NoNonp && (HasNonPrintable(charName) || HasNonPrintable(charClass)))
         {
-            await Privmsg(nick, "Sorry, neither character names nor classes may include non-printable chars.", ct);
+            await _messenger.SendToUser(nick, "Sorry, neither character names nor classes may include non-printable chars.", ct);
             return;
         }
 
         if (charClass.Length > 30)
         {
-            await Privmsg(nick, "Sorry, character classes must be < 31 chars long.", ct);
+            await _messenger.SendToUser(nick, "Sorry, character classes must be < 31 chars long.", ct);
             return;
         }
 
         var now = _state.Clock.Now;
         if (now == _state.LastReg)
         {
-            await Privmsg(nick, "Wait 1 second and try again.", ct);
+            await _messenger.SendToUser(nick, "Wait 1 second and try again.", ct);
             return;
         }
 
@@ -162,9 +150,9 @@ public sealed class PlayerCommandHandlers
 
         _state.Players[charName] = player;
 
-        await ChanMsg($"Welcome {nick}'s new player {charName}, the {charClass}! Next level in {DurationFormatter.Format(_config.RpBase)}.", ct);
-        await Privmsg(nick, $"Success! Account {charName} created. You have {_config.RpBase} seconds idleness until you reach level 1. ", ct);
-        await Privmsg(nick, "NOTE: The point of the game is to see who can idle the longest. As such, talking in the channel, parting, quitting, and changing nicks all penalize you.", ct);
+        await _messenger.SendToChannel($"Welcome {nick}'s new player {charName}, the {charClass}! Next level in {DurationFormatter.Format(_config.RpBase)}.", ct);
+        await _messenger.SendToUser(nick, $"Success! Account {charName} created. You have {_config.RpBase} seconds idleness until you reach level 1. ", ct);
+        await _messenger.SendToUser(nick, "NOTE: The point of the game is to see who can idle the longest. As such, talking in the channel, parting, quitting, and changing nicks all penalize you.", ct);
     }
 
     /// <summary>
@@ -178,13 +166,13 @@ public sealed class PlayerCommandHandlers
 
         if (username is not null)
         {
-            await Notice(nick, $"Sorry, you are already online as {username}.", ct);
+            await _messenger.NoticeUser(nick, $"Sorry, you are already online as {username}.", ct);
             return;
         }
 
         if (ctx.Args.Count < 2)
         {
-            await Notice(nick, "Try: LOGIN <username> <password>", ct);
+            await _messenger.NoticeUser(nick, "Try: LOGIN <username> <password>", ct);
             return;
         }
 
@@ -193,19 +181,19 @@ public sealed class PlayerCommandHandlers
 
         if (!_state.Players.TryGetValue(charName, out var player))
         {
-            await Notice(nick, "Sorry, no such account name. Note that account names are case sensitive.", ct);
+            await _messenger.NoticeUser(nick, "Sorry, no such account name. Note that account names are case sensitive.", ct);
             return;
         }
 
         if (!_state.OnChan.ContainsKey(nick))
         {
-            await Notice(nick, $"Sorry, you're not in {_config.BotChan}.", ct);
+            await _messenger.NoticeUser(nick, $"Sorry, you're not in {_config.BotChan}.", ct);
             return;
         }
 
         if (!_passwords.VerifyPassword(password, player.Pass))
         {
-            await Notice(nick, "Wrong password.", ct);
+            await _messenger.NoticeUser(nick, "Wrong password.", ct);
             return;
         }
 
@@ -217,8 +205,8 @@ public sealed class PlayerCommandHandlers
         player.UserHost = ctx.Sender.Hostmask;
         player.LastLogin = _state.Clock.Now;
 
-        await ChanMsg($"{charName}, the level {player.Level} {player.Class}, is now online from nickname {nick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
-        await Notice(nick, $"Logon successful. Next level in {DurationFormatter.Format(player.Next)}.", ct);
+        await _messenger.SendToChannel($"{charName}, the level {player.Level} {player.Class}, is now online from nickname {nick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
+        await _messenger.NoticeUser(nick, $"Logon successful. Next level in {DurationFormatter.Format(player.Next)}.", ct);
     }
 
     /// <summary>Handles the LOGOUT command.</summary>
@@ -229,7 +217,7 @@ public sealed class PlayerCommandHandlers
 
         if (username is null)
         {
-            await Privmsg(nick, "You are not logged in.", ct);
+            await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
@@ -237,7 +225,7 @@ public sealed class PlayerCommandHandlers
         await _quest.QuestPenCheck(username, ct);
         _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Logout);
         var pen = _state.PenaltyEngine.CalculatePenalty(PenaltyType.Logout, player.Level);
-        await Notice(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for LOGOUT command.", ct);
+        await _messenger.NoticeUser(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for LOGOUT command.", ct);
         player.Online = false;
         player.Nick = "";
     }
@@ -250,12 +238,12 @@ public sealed class PlayerCommandHandlers
 
         if (username is null)
         {
-            await Privmsg(nick, "You are not logged in.", ct);
+            await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
         var p = _state.Players[username];
-        await Privmsg(nick, $"You are {username}, the level {p.Level} {p.Class}. Next level in {DurationFormatter.Format(p.Next)}", ct);
+        await _messenger.SendToUser(nick, $"You are {username}, the level {p.Level} {p.Class}. Next level in {DurationFormatter.Format(p.Next)}", ct);
     }
 
     /// <summary>
@@ -269,18 +257,18 @@ public sealed class PlayerCommandHandlers
 
         if (username is null)
         {
-            await Privmsg(nick, "You are not logged in.", ct);
+            await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
         if (ctx.Args.Count < 1)
         {
-            await Privmsg(nick, "Try: NEWPASS <new password>", ct);
+            await _messenger.SendToUser(nick, "Try: NEWPASS <new password>", ct);
             return;
         }
 
         _state.Players[username].Pass = _passwords.HashPassword(ctx.Args[0]);
-        await Privmsg(nick, "Your password was changed.", ct);
+        await _messenger.SendToUser(nick, "Your password was changed.", ct);
     }
 
     /// <summary>
@@ -294,22 +282,22 @@ public sealed class PlayerCommandHandlers
 
         if (username is null)
         {
-            await Privmsg(nick, "You are not logged in.", ct);
+            await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
         if (ctx.Args.Count < 1 ||
             ctx.Args[0].ToLowerInvariant() is not ("good" or "neutral" or "evil"))
         {
-            await Privmsg(nick, "Try: ALIGN <good|neutral|evil>", ct);
+            await _messenger.SendToUser(nick, "Try: ALIGN <good|neutral|evil>", ct);
             return;
         }
 
         var alignment = AlignmentExtensions.ParseAlignment(ctx.Args[0]);
         _state.Players[username].Alignment = alignment;
 
-        await ChanMsg($"{username} has changed alignment to: {alignment.ToDisplayName()}.", ct);
-        await Privmsg(nick, $"Your alignment was changed to {alignment.ToDisplayName()}.", ct);
+        await _messenger.SendToChannel($"{username} has changed alignment to: {alignment.ToDisplayName()}.", ct);
+        await _messenger.SendToUser(nick, $"Your alignment was changed to {alignment.ToDisplayName()}.", ct);
     }
 
     /// <summary>Handles the REMOVEME command.</summary>
@@ -320,13 +308,13 @@ public sealed class PlayerCommandHandlers
 
         if (username is null)
         {
-            await Privmsg(nick, "You are not logged in.", ct);
+            await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
         var p = _state.Players[username];
-        await Privmsg(nick, $"Account {username} removed.", ct);
-        await ChanMsg($"{ctx.Sender.Hostmask} removed his account, {username}, the {p.Class}.", ct);
+        await _messenger.SendToUser(nick, $"Account {username} removed.", ct);
+        await _messenger.SendToChannel($"{ctx.Sender.Hostmask} removed his account, {username}, the {p.Class}.", ct);
         _state.Players.Remove(username);
     }
 
@@ -338,7 +326,7 @@ public sealed class PlayerCommandHandlers
 
         if (quest.State == QuestState.Inactive)
         {
-            await Privmsg(nick, "There is no active quest.", ct);
+            await _messenger.SendToUser(nick, "There is no active quest.", ct);
             return;
         }
 
@@ -347,14 +335,14 @@ public sealed class PlayerCommandHandlers
         if (quest.State == QuestState.TimedActive)
         {
             var remaining = quest.QTime - _state.Clock.Now;
-            await Privmsg(nick, $"{questers} are on a quest to {quest.Text}. Quest to complete in {DurationFormatter.Format(remaining)}.", ct);
+            await _messenger.SendToUser(nick, $"{questers} are on a quest to {quest.Text}. Quest to complete in {DurationFormatter.Format(remaining)}.", ct);
         }
         else
         {
             var msg = $"{questers} are on a quest to {quest.Text}. Participants must first reach [{quest.P1[0]},{quest.P1[1]}], then [{quest.P2[0]},{quest.P2[1]}].";
             if (!string.IsNullOrEmpty(_config.MapUrl))
                 msg += $" See {_config.MapUrl} to monitor their journey's progress.";
-            await Privmsg(nick, msg, ct);
+            await _messenger.SendToUser(nick, msg, ct);
         }
     }
 
@@ -372,7 +360,7 @@ public sealed class PlayerCommandHandlers
 
         if (username is null)
         {
-            await Privmsg(nick, "You are not logged in.", ct);
+            await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
@@ -381,7 +369,7 @@ public sealed class PlayerCommandHandlers
         {
             if (!_state.Players.ContainsKey(ctx.Args[0]))
             {
-                await Privmsg(nick, "No such user.", ct);
+                await _messenger.SendToUser(nick, "No such user.", ct);
                 return;
             }
             target = ctx.Args[0];
@@ -393,7 +381,7 @@ public sealed class PlayerCommandHandlers
 
         var p = _state.Players[target];
         var online = p.Online ? "Online" : "Offline";
-        await Privmsg(nick, $"{target}: Level {p.Level} {p.Class}; Status: {online}; TTL: {DurationFormatter.Format(p.Next)}; Idled: {DurationFormatter.Format(p.Idled)}; Item sum: {_state.ItemEngine.ItemSum(p)}", ct);
+        await _messenger.SendToUser(nick, $"{target}: Level {p.Level} {p.Class}; Status: {online}; TTL: {DurationFormatter.Format(p.Next)}; Idled: {DurationFormatter.Format(p.Idled)}; Item sum: {_state.ItemEngine.ItemSum(p)}", ct);
     }
 
     /// <summary>Handles the HELP command.</summary>
@@ -404,12 +392,12 @@ public sealed class PlayerCommandHandlers
 
         if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, $"For information on IRPG bot commands, see {_config.HelpUrl}", ct);
+            await _messenger.SendToUser(nick, $"For information on IRPG bot commands, see {_config.HelpUrl}", ct);
         }
         else
         {
-            await Privmsg(nick, $"Help URL is {_config.HelpUrl}", ct);
-            await Privmsg(nick, $"Admin commands URL is {_config.AdminCommUrl}", ct);
+            await _messenger.SendToUser(nick, $"Help URL is {_config.HelpUrl}", ct);
+            await _messenger.SendToUser(nick, $"Admin commands URL is {_config.AdminCommUrl}", ct);
         }
     }
 
@@ -426,11 +414,11 @@ public sealed class PlayerCommandHandlers
                     .Where(p => p.IsAdmin && p.Online)
                     .Select(p => p.Nick));
 
-            await Privmsg(nick, $"IRPG bot v3.3 by jotun, http://idlerpg.net/. Admins online: {admins}.", ct);
+            await _messenger.SendToUser(nick, $"IRPG bot v3.3 by jotun, http://idlerpg.net/. Admins online: {admins}.", ct);
         }
         else if (!_state.HasAccess(username))
         {
-            await Privmsg(nick, "You do not have access to INFO.", ct);
+            await _messenger.SendToUser(nick, "You do not have access to INFO.", ct);
         }
         else
         {
@@ -445,10 +433,10 @@ public sealed class PlayerCommandHandlers
             var queueSize = _bot.OutboundQueueCount;
             var uptime = DurationFormatter.Format((long)stats.Uptime.TotalSeconds);
 
-            await Privmsg(nick,
+            await _messenger.SendToUser(nick,
                 $"{onlineCount} IRPG users online of {totalCount} total users. " +
                 $"{_state.Registrations} accounts created since startup. " +
-                $"PAUSE_MODE is {(_state.PauseMode ? 1 : 0)}, SILENT_MODE is {_state.SilentMode}. " +
+                $"PAUSE_MODE is {(_state.PauseMode ? 1 : 0)}, SILENT_MODE is {(int)_state.SilentMode}. " +
                 $"Admins online: {admins}. " +
                 $"Outgoing queue: {queueSize}. " +
                 $"Bytes sent/received: {stats.BytesSent}/{stats.BytesReceived}. " +

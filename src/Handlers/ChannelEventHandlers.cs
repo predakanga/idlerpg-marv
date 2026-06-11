@@ -4,6 +4,7 @@ using Marv.Core.Plugin;
 using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Handlers;
 
@@ -17,20 +18,17 @@ public sealed class ChannelEventHandlers
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly QuestEngine _questEngine;
+    private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new handler instance.</summary>
-    public ChannelEventHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine questEngine)
+    public ChannelEventHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine questEngine, IChannelMessenger messenger)
     {
         _state = state;
         _config = config;
         _bot = bot;
         _questEngine = questEngine;
+        _messenger = messenger;
     }
-
-    private Task ChanMsg(string text, CancellationToken ct) =>
-        (_state.SilentMode & 1) != 0
-            ? Task.CompletedTask
-            : _bot.SendMessageAsync(_config.BotChan, text, ct);
 
     /// <summary>Handles a user joining the game channel.</summary>
     public async Task HandleJoin(UserJoinedEvent evt, CancellationToken ct)
@@ -79,7 +77,7 @@ public sealed class ChannelEventHandlers
                     if (_config.VoiceOnLogin)
                         await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
 
-                    await ChanMsg($"{name}, the level {player.Level} {player.Class}, is now online from nickname {nick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
+                    await _messenger.SendToChannel($"{name}, the level {player.Level} {player.Class}, is now online from nickname {nick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
                     await _bot.SendNoticeAsync(nick, $"Logon successful. Next level in {DurationFormatter.Format(player.Next)}.", ct);
                     break;
                 }
@@ -220,7 +218,7 @@ public sealed class ChannelEventHandlers
             loggedIn.Add(whoNick);
 
             if (_config.SendUserList)
-                await ChanMsg($"{charName}, the level {player.Level} {player.Class}, is now online from nickname {whoNick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
+                await _messenger.SendToChannel($"{charName}, the level {player.Level} {player.Class}, is now online from nickname {whoNick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
         }
 
         _state.PrevOnline.Clear();
@@ -240,7 +238,7 @@ public sealed class ChannelEventHandlers
             }
         }
 
-        await ChanMsg($"{loggedIn.Count} user{(loggedIn.Count != 1 ? "s" : "")} automatically logged in.", ct);
+        await _messenger.SendToChannel($"{loggedIn.Count} user{(loggedIn.Count != 1 ? "s" : "")} automatically logged in.", ct);
     }
 
     /// <summary>Checks if a quit message looks like a netsplit.</summary>

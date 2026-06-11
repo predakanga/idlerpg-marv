@@ -1,4 +1,5 @@
 using Marv.Core.Plugin;
+using Marv.Plugins.IdleRpg.Models;
 
 namespace Marv.Plugins.IdleRpg;
 
@@ -80,7 +81,7 @@ public sealed class IdleRpgConfig
     /// Silent mode: 0 = all messages, 1 = no channel messages,
     /// 2 = no user privmsgs, 3 = no messages at all.
     /// </summary>
-    public int SilentMode { get; set; }
+    public SilentModeFlags SilentMode { get; set; }
 
     /// <summary>Write quest info to a file for external tools.</summary>
     public bool WriteQuestFile { get; set; } = true;

@@ -1,5 +1,5 @@
-using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Engine;
 
@@ -11,16 +11,16 @@ public sealed class QuestEngine
 {
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
-    private readonly IBot _bot;
+    private readonly IChannelMessenger _messenger;
 
     private List<(QuestType Type, string Text, int[]? P1, int[]? P2)> _questTexts = [];
 
     /// <summary>Creates a new quest engine.</summary>
-    public QuestEngine(GameState state, IdleRpgConfig config, IBot bot)
+    public QuestEngine(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
     {
         _state = state;
         _config = config;
-        _bot = bot;
+        _messenger = messenger;
     }
 
     /// <summary>Loads quest texts from the events file.</summary>
@@ -50,17 +50,6 @@ public sealed class QuestEngine
                 }
             }
         }
-    }
-
-    private Task ChanMsg(string text, CancellationToken ct) =>
-        (_state.SilentMode & 1) != 0
-            ? Task.CompletedTask
-            : _bot.SendMessageAsync(_config.BotChan, text, ct);
-
-    private Task LoggedChanMsg(string text, CancellationToken ct)
-    {
-        _state.ModLog.Append(text);
-        return ChanMsg(text, ct);
     }
 
     /// <summary>
@@ -97,7 +86,7 @@ public sealed class QuestEngine
             quest.State = QuestState.TimedActive;
             quest.QTime = now + 43200 + _state.Rng.Next(43201); // 12-24 hours
             var questers = $"{eligible[0]}, {eligible[1]}, {eligible[2]}, and {eligible[3]}";
-            await ChanMsg($"{questers} have been chosen by the gods to {quest.Text}. Quest to end in {DurationFormatter.Format(quest.QTime - now)}.", ct);
+            await _messenger.SendToChannel($"{questers} have been chosen by the gods to {quest.Text}. Quest to end in {DurationFormatter.Format(quest.QTime - now)}.", ct);
         }
         else
         {
@@ -108,7 +97,7 @@ public sealed class QuestEngine
             var msg = $"{questers} have been chosen by the gods to {quest.Text}. Participants must first reach [{quest.P1[0]},{quest.P1[1]}], then [{quest.P2[0]},{quest.P2[1]}].";
             if (!string.IsNullOrEmpty(_config.MapUrl))
                 msg += $" See {_config.MapUrl} to monitor their journey's progress.";
-            await ChanMsg(msg, ct);
+            await _messenger.SendToChannel(msg, ct);
         }
 
         WriteQuestFile();
@@ -127,7 +116,7 @@ public sealed class QuestEngine
             return;
 
         var questers = $"{quest.Questers[0]}, {quest.Questers[1]}, {quest.Questers[2]}, and {quest.Questers[3]}";
-        await LoggedChanMsg($"{questers} have blessed the realm by completing their quest! 25% of their burden is eliminated.", ct);
+        await _messenger.LogAndSendToChannel($"{questers} have blessed the realm by completing their quest! 25% of their burden is eliminated.", ct);
 
         foreach (var q in quest.Questers)
         {
@@ -148,7 +137,7 @@ public sealed class QuestEngine
         var quest = _state.Quest;
         if (!quest.Questers.Contains(username)) return;
 
-        await LoggedChanMsg($"{username}'s prudence and self-regard has brought the wrath of the gods upon the realm. All your great wickedness makes you as it were heavy with lead, and to tend downwards with great weight and pressure towards hell. Therefore have you drawn yourselves 15 steps closer to that gaping maw.", ct);
+        await _messenger.LogAndSendToChannel($"{username}'s prudence and self-regard has brought the wrath of the gods upon the realm. All your great wickedness makes you as it were heavy with lead, and to tend downwards with great weight and pressure towards hell. Therefore have you drawn yourselves 15 steps closer to that gaping maw.", ct);
 
         foreach (var (_, player) in _state.Players)
         {

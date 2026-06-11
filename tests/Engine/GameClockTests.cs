@@ -1,6 +1,7 @@
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
@@ -44,12 +45,13 @@ public class GameClockTests
             PrimNick = "IdleBot",
         };
 
-        var eventEngine = new EventEngine(_state, _config, _bot);
-        var combatEngine = new CombatEngine(_state, _config, _bot);
-        var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, _bot);
-        var questEngine = new QuestEngine(_state, _config, _bot);
+        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        var eventEngine = new EventEngine(_state, _config, messenger);
+        var combatEngine = new CombatEngine(_state, _config, messenger);
+        var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
+        var questEngine = new QuestEngine(_state, _config, messenger);
 
-        _clock = new GameClock(_state, _config, _bot, eventEngine, combatEngine, movementEngine, questEngine);
+        _clock = new GameClock(_state, _config, _bot, messenger, eventEngine, combatEngine, movementEngine, questEngine);
     }
 
     [Fact]

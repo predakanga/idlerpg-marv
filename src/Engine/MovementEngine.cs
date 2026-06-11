@@ -1,5 +1,5 @@
-using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Engine;
 
@@ -13,27 +13,16 @@ public sealed class MovementEngine
     private readonly IdleRpgConfig _config;
     private readonly CombatEngine _combat;
     private readonly EventEngine _events;
-    private readonly IBot _bot;
+    private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new movement engine.</summary>
-    public MovementEngine(GameState state, IdleRpgConfig config, CombatEngine combat, EventEngine events, IBot bot)
+    public MovementEngine(GameState state, IdleRpgConfig config, CombatEngine combat, EventEngine events, IChannelMessenger messenger)
     {
         _state = state;
         _config = config;
         _combat = combat;
         _events = events;
-        _bot = bot;
-    }
-
-    private Task ChanMsg(string text, CancellationToken ct) =>
-        (_state.SilentMode & 1) != 0
-            ? Task.CompletedTask
-            : _bot.SendMessageAsync(_config.BotChan, text, ct);
-
-    private Task LoggedChanMsg(string text, CancellationToken ct)
-    {
-        _state.ModLog.Append(text);
-        return ChanMsg(text, ct);
+        _messenger = messenger;
     }
 
     /// <summary>
@@ -116,7 +105,7 @@ public sealed class MovementEngine
         else if (quest.State == QuestState.MovementStage2 && allReached)
         {
             var qNames = quest.Questers;
-            await LoggedChanMsg($"{qNames[0]}, {qNames[1]}, {qNames[2]}, and {qNames[3]} have completed their journey! 25% of their burden is eliminated.", ct);
+            await _messenger.LogAndSendToChannel($"{qNames[0]}, {qNames[1]}, {qNames[2]}, and {qNames[3]} have completed their journey! 25% of their burden is eliminated.", ct);
 
             foreach (var q in qNames)
             {
@@ -210,7 +199,7 @@ public sealed class MovementEngine
             !playerP.IsAdmin &&
             _state.Rng.Next(100) < 1)
         {
-            await ChanMsg($"{player} encounters {other} and bows humbly.", ct);
+            await _messenger.SendToChannel($"{player} encounters {other} and bows humbly.", ct);
         }
     }
 }
