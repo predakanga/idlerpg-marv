@@ -1,5 +1,7 @@
 # Change Specifications Index
 
+## Bug fixes and Perl parity (CS-01 – CS-18)
+
 Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
 `bot.pl` against the C# port.
 
@@ -24,7 +26,7 @@ Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
 | [CS-17](CS-17_info_stats.md) | INFO — add uptime, bytes, queue stats | Low | **Done** | CS-14 | #9 |
 | [CS-18](CS-18_rehash_options_monitor.md) | REHASH — explicit config reload | Low | **Done** | CS-14 | — |
 
-## Dependency notes
+### Dependency notes (CS-01 – CS-18)
 
 - **CS-01 and CS-03** both add constructor parameters to `AdminCommandHandlers`.
   Implement together or sequentially to avoid merge conflicts.
@@ -37,19 +39,81 @@ Derived from [perl-audit.md](../perl-audit.md) — a line-by-line comparison of
   in Marv v0.5.0.
 - **CS-14 through CS-18** all depend on the Marv v0.5.0 upgrade (CS-14 first).
 
-## Suggested implementation order
+---
 
-1. **CS-05** — one-line fix, highest impact (ghost players after restart)
-2. **CS-01 + CS-03** — batch the `AdminCommandHandlers` DI changes together
-3. **CS-02** — standalone `PlayerCommandHandlers` DI change
-4. **CS-08** — trivial config addition
-5. **CS-10, CS-11** — small output fixes
-6. **CS-07** — ad ban logic, self-contained
-7. **CS-04** — largest change, new logic in `MovementEngine`
-8. **CS-09** — new class + wiring across multiple engines
-9. **CS-14** — Marv v0.5.0 upgrade (unblocks everything below)
-10. **CS-15** — CTCP VERSION config (config-only, no code)
-11. **CS-16** — CLEARQ real implementation
-12. **CS-17** — INFO stats (replaces CS-13)
-13. **CS-18** — REHASH live config reload
-14. **CS-06** — auto-login on reconnect (now unblocked)
+## Architecture refactoring (CS-19 – CS-34)
+
+Derived from [architecture-ideal.md](../architecture-ideal.md) — an idealized
+architecture targeting maintainability, readability, and understandability.
+See also [architecture.md](../architecture.md) for the current architecture.
+
+| Spec | Title | Severity | Status | Dependencies |
+|------|-------|----------|--------|--------------|
+| [CS-19](CS-19_extract_igameclock.md) | Extract `IGameClock` | Medium | Open | None |
+| [CS-20](CS-20_extract_ichannel_messenger.md) | Extract `IChannelMessenger` | Medium | Open | None |
+| [CS-21](CS-21_extract_password_service.md) | Extract `PasswordService` | Low | Open | None |
+| [CS-22](CS-22_extract_channel_netsplit_trackers.md) | Extract `ChannelTracker` + `NetsplitTracker` | Medium | Open | None |
+| [CS-23](CS-23_extract_player_repository.md) | Extract `PlayerRepository` | Medium | Open | CS-22 |
+| [CS-24](CS-24_persistence_interfaces.md) | Interface-wrap persistence | Low | Open | None |
+| [CS-25](CS-25_pure_calculators.md) | Pure-ify calculators | Medium | Open | CS-23 |
+| [CS-26](CS-26_combat_result_type.md) | Extract `CombatResult` + refactor `CombatEngine` | Medium | Open | CS-25 |
+| [CS-27](CS-27_split_event_engine.md) | Split `EventEngine` | Medium | Open | CS-20 |
+| [CS-28](CS-28_dedup_movement_engine.md) | Deduplicate `MovementEngine` | Low | Open | CS-26 |
+| [CS-29](CS-29_quest_state_enum.md) | Add `QuestState` enum | Low | Open | None |
+| [CS-30](CS-30_split_player_commands.md) | Split `PlayerCommandHandlers` | Medium | Open | CS-20, CS-21, CS-23 |
+| [CS-31](CS-31_split_admin_commands.md) | Split `AdminCommandHandlers` | Medium | Open | CS-20, CS-21, CS-23, CS-24 |
+| [CS-32](CS-32_split_channel_event_handlers.md) | Split `ChannelEventHandlers` | Low | Open | CS-22 |
+| [CS-33](CS-33_plugin_command_registry.md) | Plugin command registry | Low | Open | CS-30, CS-31, CS-32 |
+| [CS-34](CS-34_dissolve_gamestate.md) | Dissolve `GameState` | Medium | Open | CS-19, CS-20, CS-22, CS-23, CS-25 |
+
+### Dependency graph (CS-19 – CS-34)
+
+```
+CS-19 (IGameClock)          ──┐
+CS-20 (IChannelMessenger)   ──┤
+CS-21 (PasswordService)     ──┤── foundation: independent, any order
+CS-22 (Channel/Netsplit)    ──┤
+CS-24 (Persistence ifaces)  ──┘
+CS-29 (QuestState enum)     ──── independent, small
+         │
+CS-23 (PlayerRepository)   ←── benefits from CS-22
+         │
+CS-25 (Pure calculators)   ←── benefits from CS-23
+         │
+CS-26 (CombatResult)       ←── depends on CS-25
+CS-27 (Split EventEngine)  ←── depends on CS-20
+CS-28 (Dedup Movement)     ←── depends on CS-26
+         │
+CS-30 (Split Player cmds)  ←── depends on CS-20, CS-21, CS-23
+CS-31 (Split Admin cmds)   ←── depends on CS-20, CS-21, CS-23, CS-24
+CS-32 (Split Event hdlrs)  ←── depends on CS-22
+         │
+CS-33 (Plugin registry)    ←── depends on CS-30, CS-31, CS-32
+CS-34 (Dissolve GameState) ←── depends on CS-19, CS-20, CS-22, CS-23, CS-25
+```
+
+### Suggested implementation order (CS-19 – CS-34)
+
+**Phase 1 — Foundation services** (no interdependencies):
+1. **CS-19** — `IGameClock` (small, enables testable time everywhere)
+2. **CS-20** — `IChannelMessenger` (highest deduplication impact)
+3. **CS-21** — `PasswordService` (small, self-contained extraction)
+4. **CS-22** — `ChannelTracker` + `NetsplitTracker`
+5. **CS-24** — Persistence interfaces
+6. **CS-29** — `QuestState` enum (independent model fix)
+
+**Phase 2 — Core refactors** (build on phase 1):
+7. **CS-23** — `PlayerRepository` (largest single change)
+8. **CS-25** — Pure calculators
+9. **CS-27** — Split `EventEngine`
+10. **CS-26** — `CombatResult` type
+11. **CS-28** — Deduplicate `MovementEngine`
+
+**Phase 3 — Structural splits** (build on phases 1–2):
+12. **CS-30** — Split player commands
+13. **CS-31** — Split admin commands
+14. **CS-32** — Split event handlers
+
+**Phase 4 — Cleanup**:
+15. **CS-33** — Plugin command registry (optional)
+16. **CS-34** — Dissolve `GameState`

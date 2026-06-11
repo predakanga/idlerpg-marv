@@ -127,3 +127,10 @@ Okay, now I'd like you to create an idealized version of an architecture for thi
 **Date:** 2026-06-11
 **Prompt:**
 I'd like you to create a series of change specs to refactor from the current architecture to the idealized architecture. You can organize the specs however you like, not necessarily as a point-by-point response to the @docs/architecture-ideal.md document. One note though - I don't think reflection is necessary for this project; it should be fairly self-contained, so a registry or even a hard-coding approach should be enough.
+
+## Create change specs as individual files
+**Date:** 2026-06-11
+**Prompt:**
+I meant that you should create those as change specifications under the docs/change_specs directory, in the same format as them
+
+Can you stick with the existing change specs' numbering scheme as well, please
