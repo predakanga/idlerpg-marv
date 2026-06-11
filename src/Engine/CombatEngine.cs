@@ -20,59 +20,18 @@ public sealed class CombatEngine
         _messenger = messenger;
     }
 
-    /// <summary>
-    /// Collision fight: triggered when two players land on the same tile.
-    /// </summary>
+    /// <summary>Collision fight: triggered when two players land on the same tile.</summary>
     public async Task CollisionFight(string u, string opp, CancellationToken ct)
     {
-        var playerU = _state.Players[u];
-        var playerOpp = _state.Players[opp];
-        var mySum = ItemCalculator.ItemSum(playerU, forBattle: true);
-        var oppSum = ItemCalculator.ItemSum(playerOpp, forBattle: true);
-        var myRoll = _state.Rng.NextInt64(Math.Max(1, mySum));
-        var oppRoll = _state.Rng.NextInt64(Math.Max(1, oppSum));
-
-        if (myRoll >= oppRoll)
-        {
-            var gain = Math.Max(7, playerOpp.Level / 4);
-            var time = (long)(gain / 100.0 * playerU.Next);
-            await _messenger.LogAndSendToChannel($"{u} [{myRoll}/{mySum}] has come upon {opp} [{oppRoll}/{oppSum}] and taken them in combat! {DurationFormatter.Format(time)} is removed from {u}'s clock.", ct);
-            playerU.Next -= time;
-            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
-
-            // Critical strike chance
-            if (_state.Rng.Next(35) < 1 && opp != _state.PrimNick)
-            {
-                var csGain = (long)((5 + _state.Rng.Next(20)) / 100.0 * playerOpp.Next);
-                await _messenger.LogAndSendToChannel($"{u} has dealt {opp} a Critical Strike! {DurationFormatter.Format(csGain)} is added to {opp}'s clock.", ct);
-                playerOpp.Next += csGain;
-                await _messenger.SendToChannel($"{opp} reaches next level in {DurationFormatter.Format(playerOpp.Next)}.", ct);
-            }
-            // Item steal chance (level 20+)
-            else if (_state.Rng.Next(25) < 1 && opp != _state.PrimNick && playerU.Level > 19)
-            {
-                var slot = ItemCalculator.RandomSlot(_state.Rng);
-                var typeName = slot.DisplayName();
-                if (playerOpp.Items[slot].Level > playerU.Items[slot].Level)
-                {
-                    await _messenger.LogAndSendToChannel($"In the fierce battle, {opp} dropped his level {playerOpp.Items[slot].Level} {typeName}! {u} picks it up, tossing his old level {playerU.Items[slot].Level} {typeName} to {opp}.", ct);
-                    (playerU.Items[slot], playerOpp.Items[slot]) = (playerOpp.Items[slot], playerU.Items[slot]);
-                }
-            }
-        }
-        else
-        {
-            var gain = opp == _state.PrimNick ? 10 : Math.Max(7, playerOpp.Level / 7);
-            var time = (long)(gain / 100.0 * playerU.Next);
-            await _messenger.LogAndSendToChannel($"{u} [{myRoll}/{mySum}] has come upon {opp} [{oppRoll}/{oppSum}] and been defeated in combat! {DurationFormatter.Format(time)} is added to {u}'s clock.", ct);
-            playerU.Next += time;
-            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
-        }
+        var outcome = ResolveCollisionFight(
+            u, opp, _state.Players[u], _state.Players[opp],
+            _state.PrimNick, _state.Rng);
+        ApplyCombatOutcome(outcome, _state.Players[outcome.Attacker],
+            outcome.Defender != _state.PrimNick ? _state.Players[outcome.Defender] : null);
+        await AnnounceCombatOutcome(outcome, "come upon", ct);
     }
 
-    /// <summary>
-    /// Challenge opponent: triggered on level-up or hourly for level 45+ players.
-    /// </summary>
+    /// <summary>Challenge opponent: triggered on level-up or hourly for level 45+ players.</summary>
     public async Task ChallengeOpp(string u, CancellationToken ct)
     {
         var playerU = _state.Players[u];
@@ -85,21 +44,87 @@ public sealed class CombatEngine
         var isBotOpp = _state.Rng.Next(opps.Count + 1) < 1;
         if (isBotOpp) opp = _state.PrimNick;
 
-        var mySum = ItemCalculator.ItemSum(playerU, forBattle: true);
-        var oppSum = isBotOpp
-            ? ItemCalculator.BotItemSum(_state.Players)
-            : ItemCalculator.ItemSum(_state.Players[opp], forBattle: true);
+        var outcome = ResolveChallengeOpp(
+            u, opp, playerU, isBotOpp ? null : _state.Players[opp],
+            isBotOpp, _state.PrimNick, _state.Players, _state.Rng);
+        ApplyCombatOutcome(outcome, playerU,
+            !isBotOpp ? _state.Players[opp] : null);
+        await AnnounceCombatOutcome(outcome, "challenged", ct);
+    }
 
-        var myRoll = _state.Rng.NextInt64(Math.Max(1, mySum));
-        var oppRoll = _state.Rng.NextInt64(Math.Max(1, oppSum));
+    /// <summary>Team battle: 6 nearest players to a random point, split into two teams of 3.</summary>
+    public async Task TeamBattle(CancellationToken ct)
+    {
+        var outcome = ResolveTeamBattle(
+            _state.Players.Values.Where(p => p.Online).ToList(),
+            _config.MapX, _config.MapY, _state.Rng);
+        if (outcome is null) return;
+        var tb = outcome.Value;
+        ApplyTeamBattleOutcome(tb);
+        await AnnounceTeamBattleOutcome(tb, ct);
+    }
+
+    /// <summary>Resolves a collision fight without side effects.</summary>
+    internal static CombatOutcome ResolveCollisionFight(
+        string u, string opp, Player playerU, Player playerOpp,
+        string primNick, Random rng)
+    {
+        var mySum = ItemCalculator.ItemSum(playerU, forBattle: true);
+        var oppSum = ItemCalculator.ItemSum(playerOpp, forBattle: true);
+        var myRoll = rng.NextInt64(Math.Max(1, mySum));
+        var oppRoll = rng.NextInt64(Math.Max(1, oppSum));
 
         if (myRoll >= oppRoll)
         {
-            var gain = isBotOpp ? 20 : Math.Max(7, _state.Players[opp].Level / 4);
+            var gain = Math.Max(7, playerOpp.Level / 4);
             var time = (long)(gain / 100.0 * playerU.Next);
-            await _messenger.LogAndSendToChannel($"{u} [{myRoll}/{mySum}] has challenged {opp} [{oppRoll}/{oppSum}] in combat and won! {DurationFormatter.Format(time)} is removed from {u}'s clock.", ct);
-            playerU.Next -= time;
-            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
+
+            CriticalStrike? crit = null;
+            ItemSteal? steal = null;
+
+            if (rng.Next(35) < 1 && opp != primNick)
+            {
+                var csGain = (long)((5 + rng.Next(20)) / 100.0 * playerOpp.Next);
+                crit = new CriticalStrike(opp, csGain);
+            }
+            else if (rng.Next(25) < 1 && opp != primNick && playerU.Level > 19)
+            {
+                var slot = ItemCalculator.RandomSlot(rng);
+                if (playerOpp.Items[slot].Level > playerU.Items[slot].Level)
+                    steal = new ItemSteal(slot, playerOpp.Items[slot], playerU.Items[slot]);
+            }
+
+            return new CombatOutcome(u, opp, true, myRoll, oppRoll, mySum, oppSum, time, crit, steal);
+        }
+        else
+        {
+            var gain = opp == primNick ? 10 : Math.Max(7, playerOpp.Level / 7);
+            var time = (long)(gain / 100.0 * playerU.Next);
+            return new CombatOutcome(u, opp, false, myRoll, oppRoll, mySum, oppSum, time, null, null);
+        }
+    }
+
+    /// <summary>Resolves a challenge fight without side effects.</summary>
+    internal static CombatOutcome ResolveChallengeOpp(
+        string u, string opp, Player playerU, Player? playerOpp,
+        bool isBotOpp, string primNick,
+        IReadOnlyDictionary<string, Player> allPlayers, Random rng)
+    {
+        var mySum = ItemCalculator.ItemSum(playerU, forBattle: true);
+        var oppSum = isBotOpp
+            ? ItemCalculator.BotItemSum(allPlayers)
+            : ItemCalculator.ItemSum(playerOpp!, forBattle: true);
+
+        var myRoll = rng.NextInt64(Math.Max(1, mySum));
+        var oppRoll = rng.NextInt64(Math.Max(1, oppSum));
+
+        if (myRoll >= oppRoll)
+        {
+            var gain = isBotOpp ? 20 : Math.Max(7, playerOpp!.Level / 4);
+            var time = (long)(gain / 100.0 * playerU.Next);
+
+            CriticalStrike? crit = null;
+            ItemSteal? steal = null;
 
             if (!isBotOpp)
             {
@@ -110,45 +135,37 @@ public sealed class CombatEngine
                     _ => 35,
                 };
 
-                if (_state.Rng.Next(csFactor) < 1)
+                if (rng.Next(csFactor) < 1)
                 {
-                    var csGain = (long)((5 + _state.Rng.Next(20)) / 100.0 * _state.Players[opp].Next);
-                    await _messenger.LogAndSendToChannel($"{u} has dealt {opp} a Critical Strike! {DurationFormatter.Format(csGain)} is added to {opp}'s clock.", ct);
-                    _state.Players[opp].Next += csGain;
-                    await _messenger.SendToChannel($"{opp} reaches next level in {DurationFormatter.Format(_state.Players[opp].Next)}.", ct);
+                    var csGain = (long)((5 + rng.Next(20)) / 100.0 * playerOpp!.Next);
+                    crit = new CriticalStrike(opp, csGain);
                 }
-                else if (_state.Rng.Next(25) < 1 && playerU.Level > 19)
+                else if (rng.Next(25) < 1 && playerU.Level > 19)
                 {
-                    var slot = ItemCalculator.RandomSlot(_state.Rng);
-                    var typeName = slot.DisplayName();
-                    if (_state.Players[opp].Items[slot].Level > playerU.Items[slot].Level)
-                    {
-                        await _messenger.LogAndSendToChannel($"In the fierce battle, {opp} dropped his level {_state.Players[opp].Items[slot].Level} {typeName}! {u} picks it up, tossing his old level {playerU.Items[slot].Level} {typeName} to {opp}.", ct);
-                        (playerU.Items[slot], _state.Players[opp].Items[slot]) = (_state.Players[opp].Items[slot], playerU.Items[slot]);
-                    }
+                    var slot = ItemCalculator.RandomSlot(rng);
+                    if (playerOpp!.Items[slot].Level > playerU.Items[slot].Level)
+                        steal = new ItemSteal(slot, playerOpp.Items[slot], playerU.Items[slot]);
                 }
             }
+
+            return new CombatOutcome(u, opp, true, myRoll, oppRoll, mySum, oppSum, time, crit, steal);
         }
         else
         {
-            var gain = isBotOpp ? 10 : Math.Max(7, _state.Players[opp].Level / 7);
+            var gain = isBotOpp ? 10 : Math.Max(7, playerOpp!.Level / 7);
             var time = (long)(gain / 100.0 * playerU.Next);
-            await _messenger.LogAndSendToChannel($"{u} [{myRoll}/{mySum}] has challenged {opp} [{oppRoll}/{oppSum}] in combat and lost! {DurationFormatter.Format(time)} is added to {u}'s clock.", ct);
-            playerU.Next += time;
-            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(playerU.Next)}.", ct);
+            return new CombatOutcome(u, opp, false, myRoll, oppRoll, mySum, oppSum, time, null, null);
         }
     }
 
-    /// <summary>
-    /// Team battle: 6 nearest players to a random point, split into two teams of 3.
-    /// </summary>
-    public async Task TeamBattle(CancellationToken ct)
+    /// <summary>Resolves a team battle without side effects. Returns null if fewer than 6 online.</summary>
+    internal static TeamBattleOutcome? ResolveTeamBattle(
+        List<Player> online, int mapX, int mapY, Random rng)
     {
-        var online = _state.Players.Values.Where(p => p.Online).ToList();
-        if (online.Count < 6) return;
+        if (online.Count < 6) return null;
 
-        var x = _state.Rng.Next(_config.MapX);
-        var y = _state.Rng.Next(_config.MapY);
+        var x = rng.Next(mapX);
+        var y = rng.Next(mapY);
 
         var withDistance = online.Select(p =>
         {
@@ -165,14 +182,14 @@ public sealed class CombatEngine
         var selected = new List<(Player Player, double Phi)>();
         for (var i = 0; i < 6; i++)
         {
-            var idx = _state.Rng.Next(candidates.Count);
+            var idx = rng.Next(candidates.Count);
             selected.Add((candidates[idx].Player, candidates[idx].Phi));
             candidates.RemoveAt(idx);
         }
 
         selected.Sort((a, b) => a.Phi.CompareTo(b.Phi));
 
-        var rot = _state.Rng.Next(6);
+        var rot = rng.Next(6);
         var rotated = new List<Player>(6);
         for (var i = 0; i < 6; i++)
             rotated.Add(selected[(i + rot) % 6].Player);
@@ -187,22 +204,92 @@ public sealed class CombatEngine
         var gain = Math.Min(rotated[0].Next, Math.Min(rotated[1].Next, rotated[2].Next));
         gain = (long)(gain * 0.20);
 
-        var myRoll = _state.Rng.NextInt64(Math.Max(1, mySum));
-        var oppRoll = _state.Rng.NextInt64(Math.Max(1, oppSum));
+        var myRoll = rng.NextInt64(Math.Max(1, mySum));
+        var oppRoll = rng.NextInt64(Math.Max(1, oppSum));
 
-        if (myRoll >= oppRoll)
+        List<Player> team1 = [rotated[0], rotated[1], rotated[2]];
+        List<Player> team2 = [rotated[3], rotated[4], rotated[5]];
+        return new TeamBattleOutcome(team1, team2, myRoll >= oppRoll, gain, myRoll, oppRoll, mySum, oppSum, x, y);
+    }
+
+    /// <summary>Applies combat outcome mutations to player state.</summary>
+    internal static void ApplyCombatOutcome(CombatOutcome outcome, Player attacker, Player? defender)
+    {
+        if (outcome.AttackerWon)
+            attacker.Next -= outcome.TimeChange;
+        else
+            attacker.Next += outcome.TimeChange;
+
+        if (outcome.Crit is { } crit && defender is not null)
+            defender.Next += crit.Penalty;
+
+        if (outcome.Steal is { } steal && defender is not null)
         {
-            await _messenger.LogAndSendToChannel($"{rotated[0].Name}, {rotated[1].Name} and {rotated[2].Name} [{myRoll}/{mySum}] have team battled {rotated[3].Name}, {rotated[4].Name} and {rotated[5].Name} [{oppRoll}/{oppSum}] at [{x},{y}] and won! {DurationFormatter.Format(gain)} is removed from their clocks.", ct);
-            rotated[0].Next -= gain;
-            rotated[1].Next -= gain;
-            rotated[2].Next -= gain;
+            attacker.Items[steal.Slot] = steal.WinnerGets;
+            defender.Items[steal.Slot] = steal.LoserGets;
+        }
+    }
+
+    private async Task AnnounceCombatOutcome(CombatOutcome outcome, string verb, CancellationToken ct)
+    {
+        var u = outcome.Attacker;
+        var opp = outcome.Defender;
+        var attacker = _state.Players.TryGetValue(u, out var ap) ? ap : null;
+
+        if (outcome.AttackerWon)
+        {
+            var wonVerb = verb == "come upon" ? "taken them in combat" : "in combat and won";
+            await _messenger.LogAndSendToChannel(
+                $"{u} [{outcome.AttackerRoll}/{outcome.AttackerSum}] has {verb} {opp} [{outcome.DefenderRoll}/{outcome.DefenderSum}] and {wonVerb}! {DurationFormatter.Format(outcome.TimeChange)} is removed from {u}'s clock.", ct);
         }
         else
         {
-            await _messenger.LogAndSendToChannel($"{rotated[0].Name}, {rotated[1].Name} and {rotated[2].Name} [{myRoll}/{mySum}] have team battled {rotated[3].Name}, {rotated[4].Name} and {rotated[5].Name} [{oppRoll}/{oppSum}] at [{x},{y}] and lost! {DurationFormatter.Format(gain)} is added to their clocks.", ct);
-            rotated[0].Next += gain;
-            rotated[1].Next += gain;
-            rotated[2].Next += gain;
+            var lostVerb = verb == "come upon" ? "been defeated in combat" : "in combat and lost";
+            await _messenger.LogAndSendToChannel(
+                $"{u} [{outcome.AttackerRoll}/{outcome.AttackerSum}] has {verb} {opp} [{outcome.DefenderRoll}/{outcome.DefenderSum}] and {lostVerb}! {DurationFormatter.Format(outcome.TimeChange)} is added to {u}'s clock.", ct);
         }
+
+        if (attacker is not null)
+            await _messenger.SendToChannel($"{u} reaches next level in {DurationFormatter.Format(attacker.Next)}.", ct);
+
+        if (outcome.Crit is { } crit)
+        {
+            var defender = _state.Players.TryGetValue(crit.Target, out var dp) ? dp : null;
+            await _messenger.LogAndSendToChannel(
+                $"{u} has dealt {crit.Target} a Critical Strike! {DurationFormatter.Format(crit.Penalty)} is added to {crit.Target}'s clock.", ct);
+            if (defender is not null)
+                await _messenger.SendToChannel($"{crit.Target} reaches next level in {DurationFormatter.Format(defender.Next)}.", ct);
+        }
+
+        if (outcome.Steal is { } steal)
+        {
+            var typeName = steal.Slot.DisplayName();
+            await _messenger.LogAndSendToChannel(
+                $"In the fierce battle, {opp} dropped his level {steal.WinnerGets.Level} {typeName}! {u} picks it up, tossing his old level {steal.LoserGets.Level} {typeName} to {opp}.", ct);
+        }
+    }
+
+    private static void ApplyTeamBattleOutcome(TeamBattleOutcome tb)
+    {
+        if (tb.Team1Won)
+        {
+            foreach (var p in tb.Team1)
+                p.Next -= tb.TimeChange;
+        }
+        else
+        {
+            foreach (var p in tb.Team1)
+                p.Next += tb.TimeChange;
+        }
+    }
+
+    private async Task AnnounceTeamBattleOutcome(TeamBattleOutcome tb, CancellationToken ct)
+    {
+        var t1 = tb.Team1;
+        var t2 = tb.Team2;
+        var wonLost = tb.Team1Won ? "won" : "lost";
+        var addRemove = tb.Team1Won ? "removed from" : "added to";
+        await _messenger.LogAndSendToChannel(
+            $"{t1[0].Name}, {t1[1].Name} and {t1[2].Name} [{tb.Team1Roll}/{tb.Team1Sum}] have team battled {t2[0].Name}, {t2[1].Name} and {t2[2].Name} [{tb.Team2Roll}/{tb.Team2Sum}] at [{tb.MapX},{tb.MapY}] and {wonLost}! {DurationFormatter.Format(tb.TimeChange)} is {addRemove} their clocks.", ct);
     }
 }

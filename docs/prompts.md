@@ -168,3 +168,10 @@ Okay, go ahead and implement phase 1 of the refactor (CS-19 to CS-22, CS-24, CS-
 **Date:** 2026-06-12
 **Prompt:**
 Next, please implement CS-25
+
+## Implement CS-26, CS-27, CS-28
+**Date:** 2026-06-12
+**Prompt:**
+Next, do CS-26, CS-27 and CS-28
+
+Okay, if they're quite large then let's take them one at a time
