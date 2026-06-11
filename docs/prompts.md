@@ -158,3 +158,8 @@ Not sure if SilentMode is the right name for it, as that's also the name of a pr
 SilentModeFlags makes most sense to me
 
 Yes please
+
+## Implement phase 1 of refactoring (CS-19 to CS-22, CS-24, CS-29)
+**Date:** 2026-06-11
+**Prompt:**
+Okay, go ahead and implement phase 1 of the refactor (CS-19 to CS-22, CS-24, CS-29)

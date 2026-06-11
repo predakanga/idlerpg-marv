@@ -4,6 +4,7 @@ using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Persistence;
 using Marv.Plugins.IdleRpg.Security;
 using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
@@ -49,7 +50,7 @@ public class AdminCommandHandlerTests
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         var eventEngine = new EventEngine(_state, _config, messenger);
         var combatEngine = new CombatEngine(_state, _config, messenger);
-        _handlers = new AdminCommandHandlers(_state, _config, _bot, eventEngine, combatEngine, new PasswordService(), messenger);
+        _handlers = new AdminCommandHandlers(_state, _config, _bot, eventEngine, combatEngine, new PasswordService(), messenger, Substitute.For<IPlayerStore>());
     }
 
     private CommandContext MakeCtx(string nick, string command, params string[] args)
@@ -252,6 +253,7 @@ public class AdminCommandHandlerTests
             new CombatEngine(_state, _config, messenger),
             new PasswordService(),
             messenger,
+            Substitute.For<IPlayerStore>(),
             onRehash: () => rehashed = true);
 
         var ctx = MakeCtx("Admin", "rehash");

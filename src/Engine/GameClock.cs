@@ -16,6 +16,7 @@ public sealed class GameClock
     private readonly IBot _bot;
     private readonly IChannelMessenger _messenger;
     private readonly ChannelTracker _channelTracker;
+    private readonly IPlayerStore _playerStore;
     private readonly EventEngine _events;
     private readonly CombatEngine _combat;
     private readonly MovementEngine _movement;
@@ -28,6 +29,7 @@ public sealed class GameClock
         IBot bot,
         IChannelMessenger messenger,
         ChannelTracker channelTracker,
+        IPlayerStore playerStore,
         EventEngine events,
         CombatEngine combat,
         MovementEngine movement,
@@ -38,6 +40,7 @@ public sealed class GameClock
         _bot = bot;
         _messenger = messenger;
         _channelTracker = channelTracker;
+        _playerStore = playerStore;
         _events = events;
         _combat = combat;
         _movement = movement;
@@ -206,7 +209,7 @@ public sealed class GameClock
         // Save database every 60 seconds
         if (!_state.PauseMode && _state.RpReport % 60 < _state.OldRpReport % 60)
         {
-            PlayerDatabase.Save(_config.DbFile, _state.Players);
+            _playerStore.Save(_state.Players);
         }
 
         _state.OldRpReport = _state.RpReport;

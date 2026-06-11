@@ -24,10 +24,11 @@ public sealed class AdminCommandHandlers
     private readonly CombatEngine _combat;
     private readonly PasswordService _passwords;
     private readonly IChannelMessenger _messenger;
+    private readonly IPlayerStore _playerStore;
     private readonly Action? _onRehash;
 
     /// <summary>Creates a new handler instance.</summary>
-    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat, PasswordService passwords, IChannelMessenger messenger, Action? onRehash = null)
+    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat, PasswordService passwords, IChannelMessenger messenger, IPlayerStore playerStore, Action? onRehash = null)
     {
         _state = state;
         _config = config;
@@ -36,6 +37,7 @@ public sealed class AdminCommandHandlers
         _combat = combat;
         _passwords = passwords;
         _messenger = messenger;
+        _playerStore = playerStore;
         _onRehash = onRehash;
     }
 
@@ -382,7 +384,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        _state.Players = PlayerDatabase.Load(_config.DbFile);
+        _state.Players = _playerStore.Load();
         await _messenger.SendToUser(nick, $"Reread player database file; {_state.Players.Count} accounts loaded.", ct);
     }
 
@@ -398,7 +400,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        PlayerDatabase.Save(_config.DbFile, _state.Players);
+        _playerStore.Save(_state.Players);
         await _bot.SendRawAsync(new IrcMessage("QUIT", [$"DIE from {ctx.Sender.Hostmask}"]), ct);
     }
 
@@ -414,7 +416,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        PlayerDatabase.Save(_config.DbFile, _state.Players);
+        _playerStore.Save(_state.Players);
         await _bot.SendRawAsync(new IrcMessage("QUIT", [$"RESTART from {ctx.Sender.Hostmask}"]), ct);
     }
 
@@ -436,7 +438,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        PlayerDatabase.Save(_config.DbFile, _state.Players);
+        _playerStore.Save(_state.Players);
         await _bot.SendRawAsync(new IrcMessage("QUIT", [$"JUMP to {ctx.Args[0]} from {ctx.Sender.Hostmask}"]), ct);
     }
 

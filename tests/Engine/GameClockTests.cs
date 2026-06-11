@@ -1,6 +1,7 @@
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Persistence;
 using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
@@ -53,7 +54,7 @@ public class GameClockTests
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
         var questEngine = new QuestEngine(_state, _config, messenger);
 
-        _clock = new GameClock(_state, _config, _bot, messenger, _channelTracker, eventEngine, combatEngine, movementEngine, questEngine);
+        _clock = new GameClock(_state, _config, _bot, messenger, _channelTracker, Substitute.For<IPlayerStore>(), eventEngine, combatEngine, movementEngine, questEngine);
     }
 
     [Fact]

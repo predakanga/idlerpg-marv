@@ -60,24 +60,26 @@ public class IdleRpgPlugin : MarvPlugin
         var messenger = new ChannelMessenger(bot, _config, _state.ModLog, _state);
         var channelTracker = new ChannelTracker();
         var netsplitTracker = new NetsplitTracker();
+        var playerStore = new TsvPlayerStore(_config.DbFile);
+        var itemStore = new TsvItemStore(_config.ItemDbFile);
         var questEngine = new QuestEngine(_state, _config, messenger);
         var eventEngine = new EventEngine(_state, _config, messenger);
         var combatEngine = new CombatEngine(_state, _config, messenger);
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
 
         _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine, passwords, messenger, channelTracker);
-        _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine, passwords, messenger,
+        _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine, passwords, messenger, playerStore,
             onRehash: () => _config.CopyFrom(_configMonitor.CurrentValue));
 
         _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine, messenger, channelTracker, netsplitTracker);
         _messagePenalty = new MessagePenaltyHandler(_state, _config, bot, channelTracker);
-        _gameClock = new GameClock(_state, _config, bot, messenger, channelTracker, eventEngine, combatEngine, movementEngine, questEngine);
+        _gameClock = new GameClock(_state, _config, bot, messenger, channelTracker, playerStore, eventEngine, combatEngine, movementEngine, questEngine);
 
         // Load databases
         if (File.Exists(_config.DbFile))
-            _state.Players = PlayerDatabase.Load(_config.DbFile);
+            _state.Players = playerStore.Load();
         if (File.Exists(_config.ItemDbFile))
-            _state.MapItems = ItemDatabase.Load(_config.ItemDbFile, clock.Now);
+            _state.MapItems = itemStore.Load(clock.Now);
 
         // Snapshot players that were online in the previous session for WHO-based
         // auto-login on reconnect, then clear their online flags.
