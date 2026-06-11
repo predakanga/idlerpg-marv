@@ -33,23 +33,23 @@ public sealed class PlayerRepository
     // Secondary index: lowercase nick → character name (online only)
     private readonly Dictionary<string, string> _nickIndex;
 
-    // O(1) nick lookup, replacing GameState.FindUser()'s O(n) scan
+    // Nullable indexer — the single lookup-by-name method.
+    // Replaces the old FindByName / TryGet / Exists / throwing indexer
+    // with one unified access point. Returns null when no player exists
+    // with the given name. Call sites that know the player exists use
+    // the null-forgiving operator: repo[name]!
+    public Player? this[string name] { get; }
+
+    // O(1) nick lookup, replacing GameState.FindUser()'s O(n) scan.
+    // Callers that need the character name use player.Name.
     public Player? FindByNick(string nick);
-    public string? FindNameByNick(string nick);
 
-    // Direct name lookup
-    public Player? FindByName(string name);
-    public bool TryGet(string name, out Player player);
-    public bool Exists(string name);
+    // Case-insensitive existence check (registration validation only)
     public bool ExistsCaseInsensitive(string name);
-
-    // Access check
-    public bool IsAdmin(string? name);
 
     // Mutation
     public void Add(Player player);
     public void Remove(string name);
-    public Player this[string name] { get; }
 
     // Online state (maintains nick index)
     public void SetOnline(string name, string nick, string userHost);
@@ -57,12 +57,12 @@ public sealed class PlayerRepository
     public void UpdateNick(string name, string newNick, string newUserHost);
 
     // Queries
+    public IEnumerable<Player> All { get; }
     public IEnumerable<Player> OnlinePlayers { get; }
-    public IEnumerable<KeyValuePair<string, Player>> All { get; }
     public int Count { get; }
     public int OnlineCount { get; }
 
-    // Bulk operations
+    // Bulk operations (persistence)
     public void ReplaceAll(Dictionary<string, Player> players);
     public Dictionary<string, Player> ToDictionary();
 }
@@ -71,6 +71,13 @@ public sealed class PlayerRepository
 `SetOnline` / `SetOffline` / `UpdateNick` maintain the secondary nick
 index. This replaces the O(n) linear scan in `FindUser()` with O(1)
 dictionary lookup.
+
+**Removed methods** (compared to earlier draft):
+
+- `FindNameByNick` — use `FindByNick(nick)?.Name` instead.
+- `FindByName` / `TryGet` / `Exists` — merged into the nullable indexer.
+- `IsAdmin` — callers already have the `Player` object from `FindByNick`
+  or the indexer; use `player?.IsAdmin ?? false` directly.
 
 ### `src/GameState.cs`
 
@@ -98,9 +105,20 @@ var player = _state.Players.FindByNick(nick);
 if (player is null) { reply; return; }
 ```
 
-Or for admin checks:
+For admin checks:
 ```csharp
-if (!_state.Players.IsAdmin(_state.Players.FindNameByNick(nick))) { ... }
+if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false)) { ... }
+```
+
+For admin commands that look up a target player by name:
+```csharp
+// Before:
+if (!_state.Players.ContainsKey(ctx.Args[0])) { error; return; }
+_state.Players[ctx.Args[0]].IsAdmin = true;
+
+// After:
+if (_state.Players[ctx.Args[0]] is not { } target) { error; return; }
+target.IsAdmin = true;
 ```
 
 Affected handlers:
@@ -118,14 +136,15 @@ Affected handlers:
 - `Engine/GameClock.cs` — `_state.Players.Values.Count(p => p.Online)` →
   `_state.Players.OnlineCount`; iteration in `ProcessLevels` and
   `PeriodicTasks` uses `_state.Players.All` or `_state.Players.OnlinePlayers`.
-- `Engine/CombatEngine.cs` — `_state.Players[name]` → `_state.Players[name]`
-  (indexer preserved); `_state.Players.Keys.Where(...)` →
-  `_state.Players.OnlinePlayers` with filter.
+- `Engine/CombatEngine.cs` — `_state.Players[name]` → `_state.Players[name]!`
+  (nullable indexer, null-forgiving since player is known to exist);
+  `_state.Players.Keys.Where(...)` → `_state.Players.OnlinePlayers` with filter.
 - `Engine/EventEngine.cs` — `_state.Players.Values.Where(p => p.Online)` →
   `_state.Players.OnlinePlayers`.
-- `Engine/MovementEngine.cs` — player iteration.
-- `Engine/QuestEngine.cs` — `_state.Players.Where(...)`,
-  `_state.Players.TryGetValue(...)` → repository methods.
+- `Engine/MovementEngine.cs` — `_state.Players.TryGetValue(q, out var qp)` →
+  `_state.Players[q] is { } qp`; player iteration via `All`.
+- `Engine/QuestEngine.cs` — `_state.Players.TryGetValue(name, out var p)` →
+  `_state.Players[name] is { } p`.
 
 ### Call site updates — persistence
 
@@ -164,9 +183,11 @@ callers handle this — they should call `repository.SetOffline(name)`.
 ### Tests
 
 - `tests/Services/PlayerRepositoryTests.cs`:
+  - Indexer returns `Player` for existing name, `null` for missing name.
   - `FindByNick` returns correct player after `SetOnline`.
-  - `FindByNick` returns null after `SetOffline`.
-  - `UpdateNick` updates the index.
+  - `FindByNick` returns `null` after `SetOffline`.
+  - `UpdateNick` updates the nick index.
   - `Add` / `Remove` maintain consistency.
   - `ExistsCaseInsensitive` works.
   - `OnlinePlayers` / `OnlineCount` are correct.
+  - `All` returns all players (as `IEnumerable<Player>`).

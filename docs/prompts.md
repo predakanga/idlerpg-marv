@@ -147,3 +147,14 @@ Yes please
 **Prompt:**
 I'm reviewing change specifications that you previously created to improve the architecture of this project.
 Regarding CS-20 at @docs/change_specs/CS-20_extract_ichannel_messenger.md, the silentMode bitmask isn't very ergonomic - we should extract that to an enum marked with the Flags attribute
+
+## Slim down CS-23 PlayerRepository API surface
+**Date:** 2026-06-11
+**Prompt:**
+Regarding CS-23, that's a pretty large API surface; can we slim it down by, for example, merging FindByName with the indexer? You'll have to analyze the code for this, don't just base your judgement on the change spec
+
+Not sure if SilentMode is the right name for it, as that's also the name of a property
+
+SilentModeFlags makes most sense to me
+
+Yes please
