@@ -122,3 +122,8 @@ I'd like you to create an architecture document for the current codebase. Delive
 **Date:** 2026-06-11
 **Prompt:**
 Okay, now I'd like you to create an idealized version of an architecture for this plugin. The goals should be maintainability, readability and understandability. Note that differences between the current architecture and this.
+
+## Create refactoring change specs
+**Date:** 2026-06-11
+**Prompt:**
+I'd like you to create a series of change specs to refactor from the current architecture to the idealized architecture. You can organize the specs however you like, not necessarily as a point-by-point response to the @docs/architecture-ideal.md document. One note though - I don't think reflection is necessary for this project; it should be fairly self-contained, so a registry or even a hard-coding approach should be enough.
