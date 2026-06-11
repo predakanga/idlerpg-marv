@@ -124,7 +124,7 @@ public sealed class MovementEngine
                     qp.Next = (long)(qp.Next * 0.75);
             }
 
-            quest.Clear(GameState.Now() + 21600);
+            quest.Clear(_state.Clock.Now + 21600);
             return;
         }
 

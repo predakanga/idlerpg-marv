@@ -445,7 +445,7 @@ public sealed class EventEngine
         {
             Type = slot,
             Level = level,
-            LastTime = GameState.Now(),
+            LastTime = _state.Clock.Now,
         });
     }
 

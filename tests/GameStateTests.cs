@@ -1,5 +1,6 @@
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Tests.Services;
 using Xunit;
 
 namespace Marv.Plugins.IdleRpg.Tests;
@@ -16,6 +17,7 @@ public class GameStateTests
 
         _state = new GameState
         {
+            Clock = new TestGameClock(),
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
@@ -107,9 +109,9 @@ public class GameStateTests
     }
 
     [Fact]
-    public void Now_ReturnsReasonableTimestamp()
+    public void Clock_ReturnsReasonableTimestamp()
     {
-        var now = GameState.Now();
+        var now = _state.Clock.Now;
         Assert.True(now > 1700000000);
         Assert.True(now < 2000000000);
     }

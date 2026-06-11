@@ -4,6 +4,7 @@ using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
 
@@ -14,6 +15,7 @@ public class ChannelEventHandlerTests
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
+    private readonly TestGameClock _testClock;
     private readonly ChannelEventHandlers _handler;
 
     public ChannelEventHandlerTests()
@@ -36,8 +38,10 @@ public class ChannelEventHandlerTests
         var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
         var itemEngine = new ItemEngine("IdleBot");
 
+        _testClock = new TestGameClock();
         _state = new GameState
         {
+            Clock = _testClock,
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
@@ -87,7 +91,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "OldNick", Online = false,
             UserHost = "OldNick!u@split.host", Level = 10, Class = "Warrior",
         };
-        _state.Splits["OldNick!u@split.host"] = (GameState.Now() - 10, "Hero");
+        _state.Splits["OldNick!u@split.host"] = (_testClock.Now - 10, "Hero");
 
         var evt = new UserJoinedEvent
         {
@@ -135,7 +139,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.OnChan["HeroNick"] = GameState.Now() - 100;
+        _state.OnChan["HeroNick"] = _testClock.Now - 100;
 
         var evt = new UserQuitEvent
         {
@@ -159,7 +163,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             UserHost = "HeroNick!u@host", Level = 5, Next = 5000,
         };
-        _state.OnChan["HeroNick"] = GameState.Now() - 100;
+        _state.OnChan["HeroNick"] = _testClock.Now - 100;
 
         var evt = new UserQuitEvent
         {
@@ -183,7 +187,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.OnChan["HeroNick"] = GameState.Now() - 100;
+        _state.OnChan["HeroNick"] = _testClock.Now - 100;
 
         var evt = new UserPartedEvent
         {
@@ -207,7 +211,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "OldNick", Online = true,
             UserHost = "OldNick!u@host", Level = 5, Next = 5000,
         };
-        _state.OnChan["OldNick"] = GameState.Now() - 100;
+        _state.OnChan["OldNick"] = _testClock.Now - 100;
 
         var evt = new NickChangedEvent
         {
@@ -233,7 +237,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.OnChan["HeroNick"] = GameState.Now() - 100;
+        _state.OnChan["HeroNick"] = _testClock.Now - 100;
 
         var evt = new UserKickedEvent
         {
@@ -257,7 +261,7 @@ public class ChannelEventHandlerTests
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.Splits["HeroNick!u@host"] = (GameState.Now() - 1000, "Hero");
+        _state.Splits["HeroNick!u@host"] = (_testClock.Now - 1000, "Hero");
 
         _handler.CheckSplits();
 

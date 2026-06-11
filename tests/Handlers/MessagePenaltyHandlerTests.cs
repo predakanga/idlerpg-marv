@@ -4,6 +4,7 @@ using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
 
@@ -14,6 +15,7 @@ public class MessagePenaltyHandlerTests
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
+    private readonly TestGameClock _testClock;
     private readonly MessagePenaltyHandler _handler;
 
     public MessagePenaltyHandlerTests()
@@ -33,8 +35,10 @@ public class MessagePenaltyHandlerTests
         var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
         var itemEngine = new ItemEngine("IdleBot");
 
+        _testClock = new TestGameClock();
         _state = new GameState
         {
+            Clock = _testClock,
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
@@ -108,7 +112,7 @@ public class MessagePenaltyHandlerTests
     [Fact]
     public async Task HandleChannelMessage_AdvertBan_KicksAndBansUrl()
     {
-        _state.OnChan["Spammer"] = GameState.Now() - 10; // joined 10 seconds ago
+        _state.OnChan["Spammer"] = _testClock.Now - 10; // joined 10 seconds ago
 
         var evt = new MessageEvent
         {
@@ -133,7 +137,7 @@ public class MessagePenaltyHandlerTests
             Name = "Regular", Nick = "RegularNick", Online = true,
             Level = 5, Next = 5000,
         };
-        _state.OnChan["RegularNick"] = GameState.Now() - 200; // joined 200 seconds ago
+        _state.OnChan["RegularNick"] = _testClock.Now - 200; // joined 200 seconds ago
 
         var evt = new MessageEvent
         {

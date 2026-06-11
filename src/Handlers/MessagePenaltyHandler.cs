@@ -32,7 +32,7 @@ public sealed class MessagePenaltyHandler
         // Advertisement ban: kick+ban if URL posted within 90s of joining
         if (_config.AdvertBan &&
             _state.OnChan.TryGetValue(nick, out var joinTime) &&
-            GameState.Now() - joinTime < 90 &&
+            _state.Clock.Now - joinTime < 90 &&
             ContainsUrl(evt.Text) &&
             !IsWhitelistedUrl(evt.Text))
         {

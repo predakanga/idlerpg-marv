@@ -1,5 +1,6 @@
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg;
 
@@ -76,8 +77,8 @@ public sealed class GameState
     /// <summary>Shared random number generator.</summary>
     public Random Rng { get; } = new();
 
-    /// <summary>Returns the current Unix timestamp.</summary>
-    public static long Now() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    /// <summary>The game clock for time operations.</summary>
+    public required IGameClock Clock { get; init; }
 
     /// <summary>
     /// Finds the character name of the player logged in with the given IRC nick.

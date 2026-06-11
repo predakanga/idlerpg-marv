@@ -1,6 +1,7 @@
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
 
@@ -11,6 +12,7 @@ public class QuestEngineTests
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
+    private readonly TestGameClock _testClock;
     private readonly QuestEngine _engine;
 
     public QuestEngineTests()
@@ -30,8 +32,10 @@ public class QuestEngineTests
         var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
         var itemEngine = new ItemEngine("IdleBot");
 
+        _testClock = new TestGameClock();
         _state = new GameState
         {
+            Clock = _testClock,
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
@@ -50,7 +54,7 @@ public class QuestEngineTests
             _state.Players[$"P{i}"] = new Player
             {
                 Name = $"P{i}", Online = true, Level = 50,
-                LastLogin = GameState.Now() - 40000,
+                LastLogin = _testClock.Now - 40000,
             };
         }
 
@@ -67,7 +71,7 @@ public class QuestEngineTests
             _state.Players[$"P{i}"] = new Player
             {
                 Name = $"P{i}", Online = true, Level = 30,
-                LastLogin = GameState.Now() - 40000,
+                LastLogin = _testClock.Now - 40000,
             };
         }
 
@@ -83,7 +87,7 @@ public class QuestEngineTests
         quest.Questers.AddRange(["P0", "P1", "P2", "P3"]);
         quest.Type = QuestType.Timed;
         quest.Text = "slay the dragon";
-        quest.QTime = GameState.Now() - 1;
+        quest.QTime = _testClock.Now - 1;
 
         for (var i = 0; i < 4; i++)
         {
@@ -109,7 +113,7 @@ public class QuestEngineTests
         quest.Questers.AddRange(["P0", "P1", "P2", "P3"]);
         quest.Type = QuestType.Timed;
         quest.Text = "slay the dragon";
-        quest.QTime = GameState.Now() + 3600;
+        quest.QTime = _testClock.Now + 3600;
 
         for (var i = 0; i < 4; i++)
         {

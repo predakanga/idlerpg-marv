@@ -69,7 +69,7 @@ public sealed class QuestEngine
     /// </summary>
     public async Task TryStartQuest(CancellationToken ct)
     {
-        var now = GameState.Now();
+        var now = _state.Clock.Now;
         var eligible = _state.Players
             .Where(kv => kv.Value.Online &&
                          kv.Value.Level > 39 &&
@@ -123,7 +123,7 @@ public sealed class QuestEngine
         if (!quest.IsActive || quest.Type != QuestType.Timed)
             return;
 
-        if (GameState.Now() <= quest.QTime)
+        if (_state.Clock.Now <= quest.QTime)
             return;
 
         var questers = $"{quest.Questers[0]}, {quest.Questers[1]}, {quest.Questers[2]}, and {quest.Questers[3]}";
@@ -135,7 +135,7 @@ public sealed class QuestEngine
                 player.Next = (long)(player.Next * 0.75);
         }
 
-        quest.Clear(GameState.Now() + 21600);
+        quest.Clear(_state.Clock.Now + 21600);
         WriteQuestFile();
     }
 
@@ -158,7 +158,7 @@ public sealed class QuestEngine
             player.Next += gain;
         }
 
-        quest.Clear(GameState.Now() + 43200);
+        quest.Clear(_state.Clock.Now + 43200);
         WriteQuestFile();
     }
 

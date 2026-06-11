@@ -36,11 +36,11 @@ public sealed class ChannelEventHandlers
     public async Task HandleJoin(UserJoinedEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;
-        _state.OnChan[nick] = GameState.Now();
+        _state.OnChan[nick] = _state.Clock.Now;
 
         if (nick == _bot.Self.Nick)
         {
-            _state.LastTime = GameState.Now();
+            _state.LastTime = _state.Clock.Now;
             if (_state.PrevOnline.Count > 0)
                 await AutoLoginFromWho(ct);
             return;
@@ -57,7 +57,7 @@ public sealed class ChannelEventHandlers
                 {
                     player.Online = true;
                     player.Nick = nick;
-                    player.LastLogin = GameState.Now();
+                    player.LastLogin = _state.Clock.Now;
                     if (_config.VoiceOnLogin)
                         await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
                 }
@@ -75,7 +75,7 @@ public sealed class ChannelEventHandlers
                 {
                     player.Online = true;
                     player.Nick = nick;
-                    player.LastLogin = GameState.Now();
+                    player.LastLogin = _state.Clock.Now;
                     if (_config.VoiceOnLogin)
                         await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
 
@@ -105,7 +105,7 @@ public sealed class ChannelEventHandlers
             var quitMsg = evt.Reason ?? "";
             if (IsNetsplitQuit(quitMsg))
             {
-                _state.Splits[evt.User.Hostmask] = (GameState.Now(), username);
+                _state.Splits[evt.User.Hostmask] = (_state.Clock.Now, username);
                 _state.OnChan.Remove(nick);
                 return;
             }
@@ -216,7 +216,7 @@ public sealed class ChannelEventHandlers
             player.Online = true;
             player.Nick = whoNick;
             player.UserHost = $"{whoNick}!{userHost}";
-            player.LastLogin = GameState.Now();
+            player.LastLogin = _state.Clock.Now;
             loggedIn.Add(whoNick);
 
             if (_config.SendUserList)
@@ -257,7 +257,7 @@ public sealed class ChannelEventHandlers
     {
         if (!_config.DetectSplits) return;
 
-        var now = GameState.Now();
+        var now = _state.Clock.Now;
         var expired = _state.Splits
             .Where(kv => now - kv.Value.Time > _config.SplitWait)
             .Select(kv => kv.Key)

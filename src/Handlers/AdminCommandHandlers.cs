@@ -87,7 +87,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        var now = GameState.Now();
+        var now = _state.Clock.Now;
         var cutoff = days * 86400;
         var toRemove = _state.Players
             .Where(kv => (now - kv.Value.LastLogin) > cutoff && !kv.Value.Online)
@@ -361,7 +361,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        var ts = GameState.Now();
+        var ts = _state.Clock.Now;
         DatabaseBackup.Backup(_config.DbFile, _config.ItemDbFile, ts);
         await Privmsg(nick, $"{_config.DbFile} copied to .dbbackup/{_config.DbFile}{ts}", ct);
     }

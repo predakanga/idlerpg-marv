@@ -129,7 +129,7 @@ public sealed class PlayerCommandHandlers
             return;
         }
 
-        var now = GameState.Now();
+        var now = _state.Clock.Now;
         if (now == _state.LastReg)
         {
             await Privmsg(nick, "Wait 1 second and try again.", ct);
@@ -212,7 +212,7 @@ public sealed class PlayerCommandHandlers
         player.Online = true;
         player.Nick = nick;
         player.UserHost = ctx.Sender.Hostmask;
-        player.LastLogin = GameState.Now();
+        player.LastLogin = _state.Clock.Now;
 
         await ChanMsg($"{charName}, the level {player.Level} {player.Class}, is now online from nickname {nick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
         await Notice(nick, $"Logon successful. Next level in {DurationFormatter.Format(player.Next)}.", ct);
@@ -343,7 +343,7 @@ public sealed class PlayerCommandHandlers
 
         if (quest.Type == QuestType.Timed)
         {
-            var remaining = quest.QTime - GameState.Now();
+            var remaining = quest.QTime - _state.Clock.Now;
             await Privmsg(nick, $"{questers} are on a quest to {quest.Text}. Quest to complete in {DurationFormatter.Format(remaining)}.", ct);
         }
         else

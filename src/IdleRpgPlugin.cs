@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Persistence;
+using Marv.Plugins.IdleRpg.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -38,12 +39,14 @@ public class IdleRpgPlugin : MarvPlugin
         _configMonitor = configMonitor;
         _config = configMonitor.CurrentValue;
 
+        var clock = new SystemGameClock();
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
         var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
         var itemEngine = new ItemEngine(bot.Self.Nick);
 
         _state = new GameState
         {
+            Clock = clock,
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
@@ -69,7 +72,7 @@ public class IdleRpgPlugin : MarvPlugin
         if (File.Exists(_config.DbFile))
             _state.Players = PlayerDatabase.Load(_config.DbFile);
         if (File.Exists(_config.ItemDbFile))
-            _state.MapItems = ItemDatabase.Load(_config.ItemDbFile, GameState.Now());
+            _state.MapItems = ItemDatabase.Load(_config.ItemDbFile, clock.Now);
 
         // Snapshot players that were online in the previous session for WHO-based
         // auto-login on reconnect, then clear their online flags.

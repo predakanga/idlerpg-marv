@@ -1,6 +1,7 @@
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
 
@@ -11,6 +12,7 @@ public class GameClockTests
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
     private readonly GameState _state;
+    private readonly TestGameClock _testClock;
     private readonly GameClock _clock;
 
     public GameClockTests()
@@ -31,8 +33,10 @@ public class GameClockTests
         var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
         var itemEngine = new ItemEngine("IdleBot");
 
+        _testClock = new TestGameClock();
         _state = new GameState
         {
+            Clock = _testClock,
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
@@ -74,12 +78,12 @@ public class GameClockTests
     [Fact]
     public async Task Tick_ReducesPlayerTtl()
     {
-        _state.LastTime = GameState.Now() - 10;
+        _state.LastTime = _testClock.Now - 10;
         _state.Players["Hero"] = new Player
         {
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 50000,
         };
-        _state.OnChan["HN"] = GameState.Now() - 100;
+        _state.OnChan["HN"] = _testClock.Now - 100;
 
         await _clock.Tick(CancellationToken.None);
 
@@ -89,13 +93,13 @@ public class GameClockTests
     [Fact]
     public async Task Tick_PlayerLevelsUp_WhenNextReachesZero()
     {
-        _state.LastTime = GameState.Now() - 10;
+        _state.LastTime = _testClock.Now - 10;
         _state.Players["Hero"] = new Player
         {
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 5,
             Class = "Warrior",
         };
-        _state.OnChan["HN"] = GameState.Now() - 100;
+        _state.OnChan["HN"] = _testClock.Now - 100;
 
         await _clock.Tick(CancellationToken.None);
 
@@ -113,7 +117,7 @@ public class GameClockTests
         {
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 5,
         };
-        _state.OnChan["HN"] = GameState.Now() - 100;
+        _state.OnChan["HN"] = _testClock.Now - 100;
 
         await _clock.Tick(CancellationToken.None);
 

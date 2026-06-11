@@ -64,7 +64,7 @@ public sealed class GameClock
         // Quest management
         if (_state.Quest.IsActive && _state.Quest.Type == QuestType.Timed)
             await _quest.CheckTimedQuestCompletion(ct);
-        else if (!_state.Quest.IsActive && GameState.Now() > _state.Quest.QTime)
+        else if (!_state.Quest.IsActive && _state.Clock.Now > _state.Quest.QTime)
             await _quest.TryStartQuest(ct);
 
         // Periodic reports
@@ -132,7 +132,7 @@ public sealed class GameClock
             await _bot.SetTopicAsync(_config.BotChan, $"{_config.HelpUrl} {top}", ct);
 
             // Backup
-            DatabaseBackup.Backup(_config.DbFile, _config.ItemDbFile, GameState.Now());
+            DatabaseBackup.Backup(_config.DbFile, _config.ItemDbFile, _state.Clock.Now);
         }
 
         // Hourly: challenge level 45+ player, remove bans
@@ -175,7 +175,7 @@ public sealed class GameClock
     {
         if (_state.LastTime == 1) return;
 
-        var curTime = GameState.Now();
+        var curTime = _state.Clock.Now;
         var elapsed = curTime - _state.LastTime;
 
         foreach (var (name, player) in _state.Players)
@@ -215,7 +215,7 @@ public sealed class GameClock
 
     private void ProcessItems()
     {
-        var curTime = GameState.Now();
+        var curTime = _state.Clock.Now;
         var toRemove = new List<string>();
 
         foreach (var (key, items) in _state.MapItems)

@@ -1,6 +1,7 @@
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
 
@@ -26,6 +27,7 @@ public class EventEngineTests
 
         _state = new GameState
         {
+            Clock = new TestGameClock(),
             LevelCalc = levelCalc,
             PenaltyEngine = penaltyEngine,
             ItemEngine = itemEngine,
