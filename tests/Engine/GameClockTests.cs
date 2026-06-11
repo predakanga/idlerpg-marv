@@ -44,10 +44,10 @@ public class GameClockTests
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         _channelTracker = new ChannelTracker();
-        var eventEngine = new EventEngine(_state, _config, messenger);
+        var eventEngine = new EventEngine(_state, _config, messenger, [], []);
         var combatEngine = new CombatEngine(_state, _config, messenger);
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
-        var questEngine = new QuestEngine(_state, _config, messenger);
+        var questEngine = new QuestEngine(_state, _config, messenger, []);
 
         _clock = new GameClock(_state, _config, _bot, messenger, _channelTracker, Substitute.For<IPlayerStore>(), eventEngine, combatEngine, movementEngine, questEngine);
     }

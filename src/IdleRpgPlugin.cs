@@ -59,8 +59,9 @@ public class IdleRpgPlugin : MarvPlugin
         var netsplitTracker = new NetsplitTracker();
         var playerStore = new TsvPlayerStore(_config.DbFile);
         var itemStore = new TsvItemStore(_config.ItemDbFile);
-        var questEngine = new QuestEngine(_state, _config, messenger);
-        var eventEngine = new EventEngine(_state, _config, messenger);
+        var eventTexts = EventTextLoader.Load(_config.EventsFile);
+        var questEngine = new QuestEngine(_state, _config, messenger, eventTexts.Quests);
+        var eventEngine = new EventEngine(_state, _config, messenger, eventTexts.Calamities, eventTexts.Godsends);
         var combatEngine = new CombatEngine(_state, _config, messenger);
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
 
@@ -82,9 +83,6 @@ public class IdleRpgPlugin : MarvPlugin
         // auto-login on reconnect, then clear their online flags.
         netsplitTracker.SnapshotOnlinePlayers(_state.Players);
 
-        // Load event texts
-        eventEngine.LoadEvents();
-        questEngine.LoadQuests();
     }
 
     /// <summary>Handles the REGISTER command (DM only, no prefix).</summary>

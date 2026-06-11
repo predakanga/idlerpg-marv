@@ -35,7 +35,7 @@ public class MovementEngineTests
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         var combat = new CombatEngine(_state, _config, messenger);
-        var events = new EventEngine(_state, _config, messenger);
+        var events = new EventEngine(_state, _config, messenger, [], []);
         _engine = new MovementEngine(_state, _config, combat, events, messenger);
     }
 

@@ -48,7 +48,7 @@ public class PlayerCommandHandlerTests
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         _channelTracker = new ChannelTracker();
-        var questEngine = new QuestEngine(_state, _config, messenger);
+        var questEngine = new QuestEngine(_state, _config, messenger, []);
         _handlers = new PlayerCommandHandlers(_state, _config, _bot, questEngine, penaltyCalc, new PasswordService(), messenger, _channelTracker);
     }
 

@@ -12,34 +12,22 @@ public sealed class EventEngine
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
-
-    private List<string> _calamityTexts = [];
-    private List<string> _godsendTexts = [];
+    private readonly IReadOnlyList<string> _calamityTexts;
+    private readonly IReadOnlyList<string> _godsendTexts;
 
     /// <summary>Creates a new event engine.</summary>
-    public EventEngine(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
+    public EventEngine(
+        GameState state,
+        IdleRpgConfig config,
+        IChannelMessenger messenger,
+        IReadOnlyList<string> calamityTexts,
+        IReadOnlyList<string> godsendTexts)
     {
         _state = state;
         _config = config;
         _messenger = messenger;
-    }
-
-    /// <summary>Loads event text from the events file.</summary>
-    public void LoadEvents()
-    {
-        _calamityTexts = [];
-        _godsendTexts = [];
-
-        if (!File.Exists(_config.EventsFile))
-            return;
-
-        foreach (var line in File.ReadLines(_config.EventsFile))
-        {
-            if (line.StartsWith("C "))
-                _calamityTexts.Add(line[2..]);
-            else if (line.StartsWith("G "))
-                _godsendTexts.Add(line[2..]);
-        }
+        _calamityTexts = calamityTexts;
+        _godsendTexts = godsendTexts;
     }
 
     /// <summary>Hand of God: random player gains or loses 5-75% of TTL.</summary>
@@ -81,7 +69,9 @@ public sealed class EventEngine
         else
         {
             var time = (long)((5 + _state.Rng.Next(8)) / 100.0 * player.Next);
-            var text = PickRandom(_calamityTexts) ?? "experienced a terrible calamity";
+            var text = _calamityTexts.Count > 0
+                ? _calamityTexts[_state.Rng.Next(_calamityTexts.Count)]
+                : "experienced a terrible calamity";
             await _messenger.LogAndSendToChannel($"{player.Name} {text}. This terrible calamity has slowed them {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
             player.Next += time;
             await _messenger.SendToChannel($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
@@ -125,7 +115,9 @@ public sealed class EventEngine
         else
         {
             var time = (long)((5 + _state.Rng.Next(8)) / 100.0 * player.Next);
-            var text = PickRandom(_godsendTexts) ?? "experienced a wondrous godsend";
+            var text = _godsendTexts.Count > 0
+                ? _godsendTexts[_state.Rng.Next(_godsendTexts.Count)]
+                : "experienced a wondrous godsend";
             await _messenger.LogAndSendToChannel($"{player.Name} {text}! This wondrous godsend has accelerated them {DurationFormatter.Format(time)} towards level {player.Level + 1}.", ct);
             player.Next -= time;
             await _messenger.SendToChannel($"{player.Name} reaches next level in {DurationFormatter.Format(player.Next)}.", ct);
@@ -433,12 +425,6 @@ public sealed class EventEngine
             Level = level,
             LastTime = _state.Clock.Now,
         });
-    }
-
-    private string? PickRandom(List<string> texts)
-    {
-        if (texts.Count == 0) return null;
-        return texts[_state.Rng.Next(texts.Count)];
     }
 
     private static string JoinTextList(List<string> items)

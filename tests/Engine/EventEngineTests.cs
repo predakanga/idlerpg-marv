@@ -32,7 +32,7 @@ public class EventEngineTests
         };
 
         var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
-        _engine = new EventEngine(_state, config, messenger);
+        _engine = new EventEngine(_state, config, messenger, [], []);
     }
 
     [Fact]

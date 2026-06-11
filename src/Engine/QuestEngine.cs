@@ -12,44 +12,19 @@ public sealed class QuestEngine
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
-
-    private List<(QuestType Type, string Text, int[]? P1, int[]? P2)> _questTexts = [];
+    private readonly IReadOnlyList<EventTextLoader.QuestTemplate> _questTexts;
 
     /// <summary>Creates a new quest engine.</summary>
-    public QuestEngine(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
+    public QuestEngine(
+        GameState state,
+        IdleRpgConfig config,
+        IChannelMessenger messenger,
+        IReadOnlyList<EventTextLoader.QuestTemplate> questTexts)
     {
         _state = state;
         _config = config;
         _messenger = messenger;
-    }
-
-    /// <summary>Loads quest texts from the events file.</summary>
-    public void LoadQuests()
-    {
-        _questTexts = [];
-
-        if (!File.Exists(_config.EventsFile))
-            return;
-
-        foreach (var line in File.ReadLines(_config.EventsFile))
-        {
-            if (line.StartsWith("Q1 "))
-            {
-                _questTexts.Add((QuestType.Timed, line[3..], null, null));
-            }
-            else if (line.StartsWith("Q2 "))
-            {
-                var parts = line[3..].Split(' ', 5);
-                if (parts.Length >= 5 &&
-                    int.TryParse(parts[0], out var x1) &&
-                    int.TryParse(parts[1], out var y1) &&
-                    int.TryParse(parts[2], out var x2) &&
-                    int.TryParse(parts[3], out var y2))
-                {
-                    _questTexts.Add((QuestType.Movement, parts[4], [x1, y1], [x2, y2]));
-                }
-            }
-        }
+        _questTexts = questTexts;
     }
 
     /// <summary>

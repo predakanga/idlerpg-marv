@@ -40,7 +40,7 @@ public class QuestEngineTests
         };
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
-        _engine = new QuestEngine(_state, _config, messenger);
+        _engine = new QuestEngine(_state, _config, messenger, []);
     }
 
     [Fact]

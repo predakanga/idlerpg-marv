@@ -52,7 +52,7 @@ public class ChannelEventHandlerTests
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         _channelTracker = new ChannelTracker();
         _netsplitTracker = new NetsplitTracker();
-        var questEngine = new QuestEngine(_state, _config, messenger);
+        var questEngine = new QuestEngine(_state, _config, messenger, []);
         _handler = new ChannelEventHandlers(_state, _config, _bot, questEngine, penaltyCalc, messenger, _channelTracker, _netsplitTracker);
     }
 

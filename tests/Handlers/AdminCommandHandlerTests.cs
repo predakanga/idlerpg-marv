@@ -43,7 +43,7 @@ public class AdminCommandHandlerTests
         };
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
-        var eventEngine = new EventEngine(_state, _config, messenger);
+        var eventEngine = new EventEngine(_state, _config, messenger, [], []);
         var combatEngine = new CombatEngine(_state, _config, messenger);
         _handlers = new AdminCommandHandlers(_state, _config, _bot, eventEngine, combatEngine, new PasswordService(), messenger, Substitute.For<IPlayerStore>());
     }
@@ -244,7 +244,7 @@ public class AdminCommandHandlerTests
         var rehashed = false;
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         var handlers = new AdminCommandHandlers(_state, _config, _bot,
-            new EventEngine(_state, _config, messenger),
+            new EventEngine(_state, _config, messenger, [], []),
             new CombatEngine(_state, _config, messenger),
             new PasswordService(),
             messenger,
