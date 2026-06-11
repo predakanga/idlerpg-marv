@@ -180,3 +180,8 @@ Okay, if they're quite large then let's take them one at a time
 **Date:** 2026-06-12
 **Prompt:**
 It doesn't look like you've been updating README.md as you've been completing these
+
+## Fix CS-23 status — spec update mistaken for implementation
+**Date:** 2026-06-12
+**Prompt:**
+Wait, you marked CS-23 as completed but you I'm pretty sure that hasn't been done. You may have mistaken updating the spec in commit 992b7a2dc31dabc2ded2a7e0c798219fe7b479ac for actually actioning it
