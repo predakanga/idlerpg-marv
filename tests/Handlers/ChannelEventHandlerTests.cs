@@ -38,16 +38,13 @@ public class ChannelEventHandlerTests
             AutoLogin = true,
         };
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
-        var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
-        var itemEngine = new ItemEngine("IdleBot");
+        var penaltyCalc = new PenaltyCalculator(levelCalc, _config.RpBase, _config.LimitPen);
 
         _testClock = new TestGameClock();
         _state = new GameState
         {
             Clock = _testClock,
             LevelCalc = levelCalc,
-            PenaltyEngine = penaltyEngine,
-            ItemEngine = itemEngine,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };
@@ -56,7 +53,7 @@ public class ChannelEventHandlerTests
         _channelTracker = new ChannelTracker();
         _netsplitTracker = new NetsplitTracker();
         var questEngine = new QuestEngine(_state, _config, messenger);
-        _handler = new ChannelEventHandlers(_state, _config, _bot, questEngine, messenger, _channelTracker, _netsplitTracker);
+        _handler = new ChannelEventHandlers(_state, _config, _bot, questEngine, penaltyCalc, messenger, _channelTracker, _netsplitTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)

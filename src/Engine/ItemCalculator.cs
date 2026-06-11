@@ -3,28 +3,17 @@ using Marv.Plugins.IdleRpg.Models;
 namespace Marv.Plugins.IdleRpg.Engine;
 
 /// <summary>
-/// Item-related calculations: sum, finding, exchanging, dropping, degradation.
+/// Pure item-related calculations: sum, finding, exchanging, dropping, degradation.
 /// Matches the original bot's item functions.
 /// </summary>
-public sealed class ItemEngine
+public static class ItemCalculator
 {
-    private readonly string _botNick;
-
-    /// <summary>
-    /// Creates a new item engine.
-    /// </summary>
-    /// <param name="botNick">The bot's primary nickname, used for the "bot opponent" item sum.</param>
-    public ItemEngine(string botNick)
-    {
-        _botNick = botNick;
-    }
-
     /// <summary>
     /// Calculates the sum of all item levels for a player.
     /// When <paramref name="forBattle"/> is true, alignment modifiers apply:
     /// good = +10%, evil = -10%.
     /// </summary>
-    public int ItemSum(Player player, bool forBattle = false)
+    public static int ItemSum(Player player, bool forBattle = false)
     {
         var sum = 0;
         foreach (var (_, itemLevel) in player.Items)
@@ -46,7 +35,7 @@ public sealed class ItemEngine
     /// <summary>
     /// Returns the item sum for the bot as an opponent: max of all players' sums + 1.
     /// </summary>
-    public int BotItemSum(IReadOnlyDictionary<string, Player> players)
+    public static int BotItemSum(IReadOnlyDictionary<string, Player> players)
     {
         var max = 0;
         foreach (var (_, player) in players)

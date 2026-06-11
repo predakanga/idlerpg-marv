@@ -12,15 +12,11 @@ public class GameStateTests
     public GameStateTests()
     {
         var levelCalc = new LevelCalculator(600, 1.16, 1.14);
-        var penaltyEngine = new PenaltyEngine(levelCalc, 600, 604800);
-        var itemEngine = new ItemEngine("IdleBot");
 
         _state = new GameState
         {
             Clock = new TestGameClock(),
             LevelCalc = levelCalc,
-            PenaltyEngine = penaltyEngine,
-            ItemEngine = itemEngine,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };

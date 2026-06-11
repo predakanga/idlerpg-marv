@@ -18,17 +18,19 @@ public sealed class PlayerCommandHandlers
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly QuestEngine _quest;
+    private readonly PenaltyCalculator _penaltyCalc;
     private readonly PasswordService _passwords;
     private readonly IChannelMessenger _messenger;
     private readonly ChannelTracker _channelTracker;
 
     /// <summary>Creates a new handler instance.</summary>
-    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest, PasswordService passwords, IChannelMessenger messenger, ChannelTracker channelTracker)
+    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest, PenaltyCalculator penaltyCalc, PasswordService passwords, IChannelMessenger messenger, ChannelTracker channelTracker)
     {
         _state = state;
         _config = config;
         _bot = bot;
         _quest = quest;
+        _penaltyCalc = penaltyCalc;
         _passwords = passwords;
         _messenger = messenger;
         _channelTracker = channelTracker;
@@ -225,11 +227,12 @@ public sealed class PlayerCommandHandlers
 
         var player = _state.Players[username];
         await _quest.QuestPenCheck(username, ct);
-        _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Logout);
-        var pen = _state.PenaltyEngine.CalculatePenalty(PenaltyType.Logout, player.Level);
-        await _messenger.NoticeUser(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for LOGOUT command.", ct);
+        var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Logout, player.Level);
+        player.PenLogout += pen;
+        player.Next += pen;
         player.Online = false;
         player.Nick = "";
+        await _messenger.NoticeUser(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for LOGOUT command.", ct);
     }
 
     /// <summary>Handles the WHOAMI command.</summary>
@@ -383,7 +386,7 @@ public sealed class PlayerCommandHandlers
 
         var p = _state.Players[target];
         var online = p.Online ? "Online" : "Offline";
-        await _messenger.SendToUser(nick, $"{target}: Level {p.Level} {p.Class}; Status: {online}; TTL: {DurationFormatter.Format(p.Next)}; Idled: {DurationFormatter.Format(p.Idled)}; Item sum: {_state.ItemEngine.ItemSum(p)}", ct);
+        await _messenger.SendToUser(nick, $"{target}: Level {p.Level} {p.Class}; Status: {online}; TTL: {DurationFormatter.Format(p.Next)}; Idled: {DurationFormatter.Format(p.Idled)}; Item sum: {ItemCalculator.ItemSum(p)}", ct);
     }
 
     /// <summary>Handles the HELP command.</summary>

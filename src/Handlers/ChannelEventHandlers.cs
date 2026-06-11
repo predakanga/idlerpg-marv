@@ -18,6 +18,7 @@ public sealed class ChannelEventHandlers
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly QuestEngine _questEngine;
+    private readonly PenaltyCalculator _penaltyCalc;
     private readonly IChannelMessenger _messenger;
     private readonly ChannelTracker _channelTracker;
     private readonly NetsplitTracker _netsplitTracker;
@@ -28,6 +29,7 @@ public sealed class ChannelEventHandlers
         IdleRpgConfig config,
         IBot bot,
         QuestEngine questEngine,
+        PenaltyCalculator penaltyCalc,
         IChannelMessenger messenger,
         ChannelTracker channelTracker,
         NetsplitTracker netsplitTracker)
@@ -36,6 +38,7 @@ public sealed class ChannelEventHandlers
         _config = config;
         _bot = bot;
         _questEngine = questEngine;
+        _penaltyCalc = penaltyCalc;
         _messenger = messenger;
         _channelTracker = channelTracker;
         _netsplitTracker = netsplitTracker;
@@ -124,7 +127,11 @@ public sealed class ChannelEventHandlers
         if (username is not null)
         {
             await _questEngine.QuestPenCheck(username, ct);
-            _state.PenaltyEngine.ApplyPenalty(_state.Players[username], PenaltyType.Quit);
+            var player = _state.Players[username];
+            var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
+            player.PenQuit += pen;
+            player.Next += pen;
+            player.Online = false;
         }
 
         _channelTracker.TrackLeave(nick);
@@ -139,7 +146,11 @@ public sealed class ChannelEventHandlers
         if (username is not null)
         {
             await _questEngine.QuestPenCheck(username, ct);
-            var pen = _state.PenaltyEngine.ApplyPenalty(_state.Players[username], PenaltyType.Part);
+            var player = _state.Players[username];
+            var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Part, player.Level);
+            player.PenPart += pen;
+            player.Next += pen;
+            player.Online = false;
             await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for parting.", ct);
         }
 
@@ -166,7 +177,9 @@ public sealed class ChannelEventHandlers
         {
             await _questEngine.QuestPenCheck(username, ct);
             var player = _state.Players[username];
-            var pen = _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Nick);
+            var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Nick, player.Level);
+            player.PenNick += pen;
+            player.Next += pen;
             player.Nick = newNick;
             player.UserHost = player.UserHost.Replace(oldNick, newNick);
             await _bot.SendNoticeAsync(newNick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for nick change.", ct);
@@ -187,7 +200,11 @@ public sealed class ChannelEventHandlers
         if (username is not null)
         {
             await _questEngine.QuestPenCheck(username, ct);
-            var pen = _state.PenaltyEngine.ApplyPenalty(_state.Players[username], PenaltyType.Kick);
+            var player = _state.Players[username];
+            var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Kick, player.Level);
+            player.PenKick += pen;
+            player.Next += pen;
+            player.Online = false;
             await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for being kicked.", ct);
         }
 
@@ -264,7 +281,10 @@ public sealed class ChannelEventHandlers
         {
             if (_state.Players.TryGetValue(account, out var player))
             {
-                _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Quit);
+                var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
+                player.PenQuit += pen;
+                player.Next += pen;
+                player.Online = false;
             }
             _netsplitTracker.RemoveSplit(hostmask);
         }

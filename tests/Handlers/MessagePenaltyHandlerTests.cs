@@ -34,22 +34,19 @@ public class MessagePenaltyHandlerTests
             AdvertBan = true,
         };
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
-        var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
-        var itemEngine = new ItemEngine("IdleBot");
+        var penaltyCalc = new PenaltyCalculator(levelCalc, _config.RpBase, _config.LimitPen);
 
         _testClock = new TestGameClock();
         _state = new GameState
         {
             Clock = _testClock,
             LevelCalc = levelCalc,
-            PenaltyEngine = penaltyEngine,
-            ItemEngine = itemEngine,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };
 
         _channelTracker = new ChannelTracker();
-        _handler = new MessagePenaltyHandler(_state, _config, _bot, _channelTracker);
+        _handler = new MessagePenaltyHandler(_state, _config, _bot, penaltyCalc, _channelTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)

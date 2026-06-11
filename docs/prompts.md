@@ -163,3 +163,8 @@ Yes please
 **Date:** 2026-06-11
 **Prompt:**
 Okay, go ahead and implement phase 1 of the refactor (CS-19 to CS-22, CS-24, CS-29)
+
+## Implement CS-25: Pure-ify calculators
+**Date:** 2026-06-12
+**Prompt:**
+Next, please implement CS-25

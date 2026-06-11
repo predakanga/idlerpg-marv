@@ -42,15 +42,12 @@ public class IdleRpgPlugin : MarvPlugin
 
         var clock = new SystemGameClock();
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
-        var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
-        var itemEngine = new ItemEngine(bot.Self.Nick);
+        var penaltyCalc = new PenaltyCalculator(levelCalc, _config.RpBase, _config.LimitPen);
 
         _state = new GameState
         {
             Clock = clock,
             LevelCalc = levelCalc,
-            PenaltyEngine = penaltyEngine,
-            ItemEngine = itemEngine,
             ModLog = new ModifierLog(_config.ModsFile),
             SilentMode = _config.SilentMode,
             PrimNick = bot.Self.Nick,
@@ -67,12 +64,12 @@ public class IdleRpgPlugin : MarvPlugin
         var combatEngine = new CombatEngine(_state, _config, messenger);
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
 
-        _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine, passwords, messenger, channelTracker);
+        _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine, penaltyCalc, passwords, messenger, channelTracker);
         _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine, passwords, messenger, playerStore,
             onRehash: () => _config.CopyFrom(_configMonitor.CurrentValue));
 
-        _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine, messenger, channelTracker, netsplitTracker);
-        _messagePenalty = new MessagePenaltyHandler(_state, _config, bot, channelTracker);
+        _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine, penaltyCalc, messenger, channelTracker, netsplitTracker);
+        _messagePenalty = new MessagePenaltyHandler(_state, _config, bot, penaltyCalc, channelTracker);
         _gameClock = new GameClock(_state, _config, bot, messenger, channelTracker, playerStore, eventEngine, combatEngine, movementEngine, questEngine);
 
         // Load databases

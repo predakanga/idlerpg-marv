@@ -27,19 +27,18 @@ public enum PenaltyType
 }
 
 /// <summary>
-/// Calculates and applies penalties to players for various actions,
-/// matching the original bot's <c>penalize()</c> function.
+/// Pure penalty calculator matching the original bot's <c>penalize()</c> function.
 /// </summary>
-public sealed class PenaltyEngine
+public sealed class PenaltyCalculator
 {
     private readonly LevelCalculator _levelCalc;
     private readonly int _rpBase;
     private readonly int _limitPen;
 
     /// <summary>
-    /// Creates a new penalty engine with the given configuration.
+    /// Creates a new penalty calculator with the given configuration.
     /// </summary>
-    public PenaltyEngine(LevelCalculator levelCalc, int rpBase, int limitPen)
+    public PenaltyCalculator(LevelCalculator levelCalc, int rpBase, int limitPen)
     {
         _levelCalc = levelCalc;
         _rpBase = rpBase;
@@ -69,45 +68,6 @@ public sealed class PenaltyEngine
         if (_limitPen > 0 && pen > _limitPen)
             pen = _limitPen;
 
-        return pen;
-    }
-
-    /// <summary>
-    /// Applies the penalty to the player, updating the appropriate penalty counter
-    /// and the player's TTL. Sets the player offline for part/kick/quit/logout.
-    /// </summary>
-    /// <returns>The penalty amount applied in seconds.</returns>
-    public long ApplyPenalty(Player player, PenaltyType type, int messageLength = 0)
-    {
-        var pen = CalculatePenalty(type, player.Level, messageLength);
-
-        switch (type)
-        {
-            case PenaltyType.Quit:
-                player.PenQuit += pen;
-                player.Online = false;
-                break;
-            case PenaltyType.Nick:
-                player.PenNick += pen;
-                break;
-            case PenaltyType.Message:
-                player.PenMesg += pen;
-                break;
-            case PenaltyType.Part:
-                player.PenPart += pen;
-                player.Online = false;
-                break;
-            case PenaltyType.Kick:
-                player.PenKick += pen;
-                player.Online = false;
-                break;
-            case PenaltyType.Logout:
-                player.PenLogout += pen;
-                player.Online = false;
-                break;
-        }
-
-        player.Next += pen;
         return pen;
     }
 }

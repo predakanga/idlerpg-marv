@@ -15,14 +15,16 @@ public sealed class MessagePenaltyHandler
     private readonly GameState _state;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
+    private readonly PenaltyCalculator _penaltyCalc;
     private readonly ChannelTracker _channelTracker;
 
     /// <summary>Creates a new message penalty handler.</summary>
-    public MessagePenaltyHandler(GameState state, IdleRpgConfig config, IBot bot, ChannelTracker channelTracker)
+    public MessagePenaltyHandler(GameState state, IdleRpgConfig config, IBot bot, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker)
     {
         _state = state;
         _config = config;
         _bot = bot;
+        _penaltyCalc = penaltyCalc;
         _channelTracker = channelTracker;
     }
 
@@ -63,7 +65,9 @@ public sealed class MessagePenaltyHandler
         if (username is null) return;
 
         var player = _state.Players[username];
-        var pen = _state.PenaltyEngine.ApplyPenalty(player, PenaltyType.Message, messageLength);
+        var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Message, player.Level, messageLength);
+        player.PenMesg += pen;
+        player.Next += pen;
         await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for {penaltyType}.", ct);
     }
 

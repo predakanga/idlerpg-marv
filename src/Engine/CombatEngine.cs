@@ -27,8 +27,8 @@ public sealed class CombatEngine
     {
         var playerU = _state.Players[u];
         var playerOpp = _state.Players[opp];
-        var mySum = _state.ItemEngine.ItemSum(playerU, forBattle: true);
-        var oppSum = _state.ItemEngine.ItemSum(playerOpp, forBattle: true);
+        var mySum = ItemCalculator.ItemSum(playerU, forBattle: true);
+        var oppSum = ItemCalculator.ItemSum(playerOpp, forBattle: true);
         var myRoll = _state.Rng.NextInt64(Math.Max(1, mySum));
         var oppRoll = _state.Rng.NextInt64(Math.Max(1, oppSum));
 
@@ -51,7 +51,7 @@ public sealed class CombatEngine
             // Item steal chance (level 20+)
             else if (_state.Rng.Next(25) < 1 && opp != _state.PrimNick && playerU.Level > 19)
             {
-                var slot = ItemEngine.RandomSlot(_state.Rng);
+                var slot = ItemCalculator.RandomSlot(_state.Rng);
                 var typeName = slot.DisplayName();
                 if (playerOpp.Items[slot].Level > playerU.Items[slot].Level)
                 {
@@ -85,10 +85,10 @@ public sealed class CombatEngine
         var isBotOpp = _state.Rng.Next(opps.Count + 1) < 1;
         if (isBotOpp) opp = _state.PrimNick;
 
-        var mySum = _state.ItemEngine.ItemSum(playerU, forBattle: true);
+        var mySum = ItemCalculator.ItemSum(playerU, forBattle: true);
         var oppSum = isBotOpp
-            ? _state.ItemEngine.BotItemSum(_state.Players)
-            : _state.ItemEngine.ItemSum(_state.Players[opp], forBattle: true);
+            ? ItemCalculator.BotItemSum(_state.Players)
+            : ItemCalculator.ItemSum(_state.Players[opp], forBattle: true);
 
         var myRoll = _state.Rng.NextInt64(Math.Max(1, mySum));
         var oppRoll = _state.Rng.NextInt64(Math.Max(1, oppSum));
@@ -119,7 +119,7 @@ public sealed class CombatEngine
                 }
                 else if (_state.Rng.Next(25) < 1 && playerU.Level > 19)
                 {
-                    var slot = ItemEngine.RandomSlot(_state.Rng);
+                    var slot = ItemCalculator.RandomSlot(_state.Rng);
                     var typeName = slot.DisplayName();
                     if (_state.Players[opp].Items[slot].Level > playerU.Items[slot].Level)
                     {
@@ -177,12 +177,12 @@ public sealed class CombatEngine
         for (var i = 0; i < 6; i++)
             rotated.Add(selected[(i + rot) % 6].Player);
 
-        var mySum = _state.ItemEngine.ItemSum(rotated[0], true)
-                  + _state.ItemEngine.ItemSum(rotated[1], true)
-                  + _state.ItemEngine.ItemSum(rotated[2], true);
-        var oppSum = _state.ItemEngine.ItemSum(rotated[3], true)
-                   + _state.ItemEngine.ItemSum(rotated[4], true)
-                   + _state.ItemEngine.ItemSum(rotated[5], true);
+        var mySum = ItemCalculator.ItemSum(rotated[0], true)
+                  + ItemCalculator.ItemSum(rotated[1], true)
+                  + ItemCalculator.ItemSum(rotated[2], true);
+        var oppSum = ItemCalculator.ItemSum(rotated[3], true)
+                   + ItemCalculator.ItemSum(rotated[4], true)
+                   + ItemCalculator.ItemSum(rotated[5], true);
 
         var gain = Math.Min(rotated[0].Next, Math.Min(rotated[1].Next, rotated[2].Next));
         gain = (long)(gain * 0.20);

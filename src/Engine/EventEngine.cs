@@ -193,7 +193,7 @@ public sealed class EventEngine
             if (goodPlayers.Count == 0) return;
 
             var target = goodPlayers[_state.Rng.Next(goodPlayers.Count)];
-            var slot = ItemEngine.RandomSlot(_state.Rng);
+            var slot = ItemCalculator.RandomSlot(_state.Rng);
             var typeName = slot.DisplayName();
 
             if (target.Items[slot].Level > me.Items[slot].Level)
@@ -240,7 +240,7 @@ public sealed class EventEngine
                 if (2 * p.X + 1 > _config.MapX) q = 1;
             }
             quadrant[p.Name] = q;
-            sum[q] += _state.ItemEngine.ItemSum(p);
+            sum[q] += ItemCalculator.ItemSum(p);
         }
 
         var roll = new long[4];
@@ -297,7 +297,7 @@ public sealed class EventEngine
     public async Task FindItem(string username, CancellationToken ct)
     {
         var player = _state.Players[username];
-        var slot = ItemEngine.RandomSlot(_state.Rng);
+        var slot = ItemCalculator.RandomSlot(_state.Rng);
         var typeName = slot.DisplayName();
         var level = 1;
 

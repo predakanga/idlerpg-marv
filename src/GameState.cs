@@ -49,12 +49,6 @@ public sealed class GameState
     /// <summary>The level calculator instance.</summary>
     public required LevelCalculator LevelCalc { get; init; }
 
-    /// <summary>The penalty engine instance.</summary>
-    public required PenaltyEngine PenaltyEngine { get; init; }
-
-    /// <summary>The item engine instance.</summary>
-    public required ItemEngine ItemEngine { get; init; }
-
     /// <summary>Modifier log writer (equivalent to Perl's clog()).</summary>
     public required ModifierLog ModLog { get; init; }
 

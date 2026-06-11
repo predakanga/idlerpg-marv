@@ -23,15 +23,10 @@ public class EventEngineTests
 
         var config = new IdleRpgConfig { BotChan = "#test" };
         var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
-        var penaltyEngine = new PenaltyEngine(levelCalc, config.RpBase, config.LimitPen);
-        var itemEngine = new ItemEngine("IdleBot");
-
         _state = new GameState
         {
             Clock = new TestGameClock(),
             LevelCalc = levelCalc,
-            PenaltyEngine = penaltyEngine,
-            ItemEngine = itemEngine,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };

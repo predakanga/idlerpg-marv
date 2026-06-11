@@ -29,15 +29,10 @@ public class AdminCommandHandlerTests
 
         _config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
-        var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
-        var itemEngine = new ItemEngine("IdleBot");
-
         _state = new GameState
         {
             Clock = new TestGameClock(),
             LevelCalc = levelCalc,
-            PenaltyEngine = penaltyEngine,
-            ItemEngine = itemEngine,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };

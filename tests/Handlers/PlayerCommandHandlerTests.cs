@@ -36,15 +36,12 @@ public class PlayerCommandHandlerTests
 
         _config = new IdleRpgConfig { BotChan = "#test" };
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
-        var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
-        var itemEngine = new ItemEngine("IdleBot");
+        var penaltyCalc = new PenaltyCalculator(levelCalc, _config.RpBase, _config.LimitPen);
 
         _state = new GameState
         {
             Clock = new TestGameClock(),
             LevelCalc = levelCalc,
-            PenaltyEngine = penaltyEngine,
-            ItemEngine = itemEngine,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };
@@ -52,7 +49,7 @@ public class PlayerCommandHandlerTests
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         _channelTracker = new ChannelTracker();
         var questEngine = new QuestEngine(_state, _config, messenger);
-        _handlers = new PlayerCommandHandlers(_state, _config, _bot, questEngine, new PasswordService(), messenger, _channelTracker);
+        _handlers = new PlayerCommandHandlers(_state, _config, _bot, questEngine, penaltyCalc, new PasswordService(), messenger, _channelTracker);
     }
 
     private CommandContext MakeCtx(string command, params string[] args)

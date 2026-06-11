@@ -24,15 +24,10 @@ public class MovementEngineTests
 
         _config = new IdleRpgConfig { BotChan = "#test", MapX = 500, MapY = 500, SelfClock = 1 };
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
-        var penaltyEngine = new PenaltyEngine(levelCalc, _config.RpBase, _config.LimitPen);
-        var itemEngine = new ItemEngine("IdleBot");
-
         _state = new GameState
         {
             Clock = new TestGameClock(),
             LevelCalc = levelCalc,
-            PenaltyEngine = penaltyEngine,
-            ItemEngine = itemEngine,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
             LastTime = 100,

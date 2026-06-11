@@ -233,7 +233,7 @@ public sealed class GameClock
                 if (item.LastTime + ttl <= curTime)
                 {
                     item.LastTime += ttl;
-                    item.Level = ItemEngine.DowngradeItem(item.Level);
+                    item.Level = ItemCalculator.DowngradeItem(item.Level);
                     if (item.Level.Level == 0)
                         items.RemoveAt(i);
                 }
