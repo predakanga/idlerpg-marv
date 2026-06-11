@@ -141,3 +141,9 @@ Can you stick with the existing change specs' numbering scheme as well, please
 Regarding CS-19, would it be more idiomatic to have Now be a property rather than a method?
 
 Yes please
+
+## Extract SilentMode flags enum in CS-20
+**Date:** 2026-06-11
+**Prompt:**
+I'm reviewing change specifications that you previously created to improve the architecture of this project.
+Regarding CS-20 at @docs/change_specs/CS-20_extract_ichannel_messenger.md, the silentMode bitmask isn't very ergonomic - we should extract that to an enum marked with the Flags attribute

@@ -26,6 +26,31 @@ Classes with duplicated helpers:
 
 ### New files
 
+#### `src/Models/SilentModeFlags.cs`
+
+```csharp
+/// <summary>
+/// Controls which categories of IRC output are suppressed.
+/// </summary>
+[Flags]
+public enum SilentModeFlags
+{
+    None = 0,
+    Channel = 1,
+    Private = 2,
+    All = Channel | Private,
+}
+```
+
+All raw bitmask checks (`(silentMode & 1) != 0`, etc.) and the `int`
+storage type are replaced by this enum throughout the codebase:
+
+- `GameState.SilentMode` — change type from `int` to `SilentModeFlags`.
+- `IdleRpgConfig.SilentMode` — same.
+- `AdminCommandHandlers.HandleSilent` — parse the integer argument with
+  `(SilentModeFlags)mode` after validating range 0–3, and display with
+  `(int)_state.SilentMode` so output still matches the original Perl bot.
+
 #### `src/Services/IChannelMessenger.cs`
 
 ```csharp
@@ -41,12 +66,12 @@ public interface IChannelMessenger
 #### `src/Services/ChannelMessenger.cs`
 
 Implementation taking `IBot`, `IdleRpgConfig`, and `ModifierLog`. The
-silent-mode check lives here once:
+silent-mode check lives here once, using the `SilentModeFlags` enum:
 
-- `SendToChannel` — suppressed when `(silentMode & 1) != 0`.
-- `SendToUser` — suppressed when `(silentMode & 2) != 0`. (Currently no
-  class checks this bit, but the original Perl bot does; including it here
-  is forward-compatible.)
+- `SendToChannel` — suppressed when `silentMode.HasFlag(SilentModeFlags.Channel)`.
+- `SendToUser` — suppressed when `silentMode.HasFlag(SilentModeFlags.Private)`.
+  (Currently no class checks this flag, but the original Perl bot does;
+  including it here is forward-compatible.)
 - `NoticeUser` — same suppression as `SendToUser`.
 - `LogAndSendToChannel` — appends to `ModifierLog`, then calls
   `SendToChannel`.
