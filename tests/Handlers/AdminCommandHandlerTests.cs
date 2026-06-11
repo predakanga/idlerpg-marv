@@ -4,6 +4,7 @@ using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Security;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
@@ -46,7 +47,7 @@ public class AdminCommandHandlerTests
 
         var eventEngine = new EventEngine(_state, _config, _bot);
         var combatEngine = new CombatEngine(_state, _config, _bot);
-        _handlers = new AdminCommandHandlers(_state, _config, _bot, eventEngine, combatEngine);
+        _handlers = new AdminCommandHandlers(_state, _config, _bot, eventEngine, combatEngine, new PasswordService());
     }
 
     private CommandContext MakeCtx(string nick, string command, params string[] args)
@@ -246,6 +247,7 @@ public class AdminCommandHandlerTests
         var handlers = new AdminCommandHandlers(_state, _config, _bot,
             new EventEngine(_state, _config, _bot),
             new CombatEngine(_state, _config, _bot),
+            new PasswordService(),
             onRehash: () => rehashed = true);
 
         var ctx = MakeCtx("Admin", "rehash");

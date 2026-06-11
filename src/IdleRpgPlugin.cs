@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Persistence;
+using Marv.Plugins.IdleRpg.Security;
 using Marv.Plugins.IdleRpg.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -55,13 +56,14 @@ public class IdleRpgPlugin : MarvPlugin
             PrimNick = bot.Self.Nick,
         };
 
+        var passwords = new PasswordService();
         var questEngine = new QuestEngine(_state, _config, bot);
         var eventEngine = new EventEngine(_state, _config, bot);
         var combatEngine = new CombatEngine(_state, _config, bot);
         var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, bot);
 
-        _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine);
-        _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine,
+        _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine, passwords);
+        _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine, passwords,
             onRehash: () => _config.CopyFrom(_configMonitor.CurrentValue));
 
         _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine);

@@ -4,6 +4,7 @@ using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Persistence;
+using Marv.Plugins.IdleRpg.Security;
 
 namespace Marv.Plugins.IdleRpg.Handlers;
 
@@ -20,16 +21,18 @@ public sealed class AdminCommandHandlers
     private readonly IBot _bot;
     private readonly EventEngine _events;
     private readonly CombatEngine _combat;
+    private readonly PasswordService _passwords;
     private readonly Action? _onRehash;
 
     /// <summary>Creates a new handler instance.</summary>
-    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat, Action? onRehash = null)
+    public AdminCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, EventEngine events, CombatEngine combat, PasswordService passwords, Action? onRehash = null)
     {
         _state = state;
         _config = config;
         _bot = bot;
         _events = events;
         _combat = combat;
+        _passwords = passwords;
         _onRehash = onRehash;
     }
 
@@ -204,7 +207,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        _state.Players[ctx.Args[0]].Pass = PlayerCommandHandlers.HashPassword(ctx.Args[1]);
+        _state.Players[ctx.Args[0]].Pass = _passwords.HashPassword(ctx.Args[1]);
         await Privmsg(nick, $"Password for {ctx.Args[0]} changed.", ct);
     }
 

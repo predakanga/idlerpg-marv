@@ -3,6 +3,7 @@ using Marv.Core.Platform;
 using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Security;
 
 namespace Marv.Plugins.IdleRpg.Handlers;
 
@@ -17,14 +18,16 @@ public sealed class PlayerCommandHandlers
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly QuestEngine _quest;
+    private readonly PasswordService _passwords;
 
     /// <summary>Creates a new handler instance.</summary>
-    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest)
+    public PlayerCommandHandlers(GameState state, IdleRpgConfig config, IBot bot, QuestEngine quest, PasswordService passwords)
     {
         _state = state;
         _config = config;
         _bot = bot;
         _quest = quest;
+        _passwords = passwords;
     }
 
     /// <summary>Sends a PRIVMSG to the user.</summary>
@@ -152,7 +155,7 @@ public sealed class PlayerCommandHandlers
             UserHost = ctx.Sender.Hostmask,
             Created = now,
             LastLogin = now,
-            Pass = HashPassword(password),
+            Pass = _passwords.HashPassword(password),
             X = _state.Rng.Next(_config.MapX),
             Y = _state.Rng.Next(_config.MapY),
         };
@@ -200,7 +203,7 @@ public sealed class PlayerCommandHandlers
             return;
         }
 
-        if (!VerifyPassword(password, player.Pass))
+        if (!_passwords.VerifyPassword(password, player.Pass))
         {
             await Notice(nick, "Wrong password.", ct);
             return;
@@ -276,7 +279,7 @@ public sealed class PlayerCommandHandlers
             return;
         }
 
-        _state.Players[username].Pass = HashPassword(ctx.Args[0]);
+        _state.Players[username].Pass = _passwords.HashPassword(ctx.Args[0]);
         await Privmsg(nick, "Your password was changed.", ct);
     }
 
@@ -455,47 +458,4 @@ public sealed class PlayerCommandHandlers
 
     private static bool HasControlCodes(string s) => s.Any(char.IsControl);
     private static bool HasNonPrintable(string s) => s.Any(c => char.IsControl(c) || c > 126);
-
-    // Password hashing using SHA256 with salt, compatible format for new installs.
-    // For importing existing databases with Unix crypt(), a compatibility layer
-    // would be needed.
-    internal static string HashPassword(string password)
-    {
-        var salt = GenerateSalt();
-        var hash = System.Security.Cryptography.SHA256.HashData(
-            System.Text.Encoding.UTF8.GetBytes(salt + password));
-        return $"$sha256${salt}${Convert.ToBase64String(hash)}";
-    }
-
-    internal static bool VerifyPassword(string password, string stored)
-    {
-        if (stored.StartsWith("$sha256$"))
-        {
-            var parts = stored.Split('$');
-            if (parts.Length != 4) return false;
-            var salt = parts[2];
-            var hash = System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes(salt + password));
-            return parts[3] == Convert.ToBase64String(hash);
-        }
-
-        // Unix crypt() compatibility: compare using the stored hash as salt
-        return UnixCrypt(password, stored) == stored;
-    }
-
-    private static string GenerateSalt()
-    {
-        const string chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/.";
-        var rng = new Random();
-        return new string([chars[rng.Next(chars.Length)], chars[rng.Next(chars.Length)]]);
-    }
-
-    /// <summary>
-    /// DES-based Unix crypt() implementation for compatibility with existing
-    /// IdleRPG databases. Uses the first two characters of the hash as salt.
-    /// </summary>
-    internal static string UnixCrypt(string password, string salt)
-    {
-        return DESCrypt.Crypt(password, salt[..2]);
-    }
 }

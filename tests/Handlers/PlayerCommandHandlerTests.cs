@@ -4,6 +4,7 @@ using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Security;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using NSubstitute;
 using Xunit;
@@ -47,7 +48,7 @@ public class PlayerCommandHandlerTests
         };
 
         var questEngine = new QuestEngine(_state, _config, _bot);
-        _handlers = new PlayerCommandHandlers(_state, _config, _bot, questEngine);
+        _handlers = new PlayerCommandHandlers(_state, _config, _bot, questEngine, new PasswordService());
     }
 
     private CommandContext MakeCtx(string command, params string[] args)
@@ -318,18 +319,20 @@ public class PlayerCommandHandlerTests
     }
 
     [Fact]
-    public async Task HashPassword_VerifyPassword_RoundTrips()
+    public void HashPassword_VerifyPassword_RoundTrips()
     {
-        var hash = PlayerCommandHandlers.HashPassword("test123");
-        Assert.True(PlayerCommandHandlers.VerifyPassword("test123", hash));
-        Assert.False(PlayerCommandHandlers.VerifyPassword("wrong", hash));
+        var passwords = new PasswordService();
+        var hash = passwords.HashPassword("test123");
+        Assert.True(passwords.VerifyPassword("test123", hash));
+        Assert.False(passwords.VerifyPassword("wrong", hash));
     }
 
     [Fact]
-    public async Task VerifyPassword_UnixCrypt_Works()
+    public void VerifyPassword_UnixCrypt_Works()
     {
+        var passwords = new PasswordService();
         var hash = DESCrypt.Crypt("secret", "ab");
-        Assert.True(PlayerCommandHandlers.VerifyPassword("secret", hash));
-        Assert.False(PlayerCommandHandlers.VerifyPassword("wrong", hash));
+        Assert.True(passwords.VerifyPassword("secret", hash));
+        Assert.False(passwords.VerifyPassword("wrong", hash));
     }
 }
