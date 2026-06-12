@@ -220,3 +220,11 @@ We don't want to remove nick reclaim altogether - we should just change the code
 **Date:** 2026-06-12
 **Prompt:**
 That's a lot of places to inject botNick - create a TODO.md file and make a note in it to investigate that
+
+## Line-by-line Perl audit
+**Date:** 2026-06-12
+**Prompt:**
+We've just finished a large refactor of this project and I want to make sure that no features were lost; I'd like you to go through the original IdleRPG code from https://github.com/falsovsky/idlerpg line-by-line and correlate it to the current code.
+You can use subagents for this, but configure them with a weaker model as this should be a pretty simple task.
+Note that much of the IRC connection code is actually implemented in Marv in @lib/ - we don't need to worry about that code.
+Present your findings in docs/perl-audit-2.md.
