@@ -96,39 +96,14 @@ Add a static `ConfigureServices` method to register all game services:
 public static void ConfigureServices(IServiceCollection services)
 {
     // Singletons — persistent game state and stateless services
-    services.AddSingleton<PlayerRepository>(sp =>
-    {
-        var config = sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value;
-        var store = sp.GetRequiredService<IPlayerStore>();
-        var players = File.Exists(config.DbFile) ? store.Load() : [];
-        return new PlayerRepository(players);
-    });
-    services.AddSingleton<IPlayerStore, TsvPlayerStore>(sp =>
-        new TsvPlayerStore(sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value.DbFile));
-    services.AddSingleton<IItemStore, TsvItemStore>(sp =>
-        new TsvItemStore(sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value.ItemDbFile));
-    services.AddSingleton<MapItemManager>(sp =>
-    {
-        var config = sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value;
-        var store = sp.GetRequiredService<IItemStore>();
-        var clock = sp.GetRequiredService<IGameClock>();
-        return new MapItemManager(
-            File.Exists(config.ItemDbFile) ? store.Load(clock.Now) : null);
-    });
+    services.AddSingleton<IPlayerStore, TsvPlayerStore>();
+    services.AddSingleton<IItemStore, TsvItemStore>();
+    services.AddSingleton<PlayerRepository>();
+    services.AddSingleton<MapItemManager>();
     services.AddSingleton<PasswordService>();
-    services.AddSingleton<LevelCalculator>(sp =>
-    {
-        var c = sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value;
-        return new LevelCalculator(c.RpBase, c.RpStep, c.RpPenStep);
-    });
-    services.AddSingleton<PenaltyCalculator>(sp =>
-    {
-        var c = sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value;
-        return new PenaltyCalculator(
-            sp.GetRequiredService<LevelCalculator>(), c.RpBase, c.LimitPen);
-    });
-    services.AddSingleton<ModifierLog>(sp =>
-        new ModifierLog(sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value.ModsFile));
+    services.AddSingleton<LevelCalculator>();
+    services.AddSingleton<PenaltyCalculator>();
+    services.AddSingleton<ModifierLog>();
     services.AddSingleton(sp =>
         EventTextLoader.Load(sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value.EventsFile));
     services.AddSingleton<Random>();
@@ -145,6 +120,9 @@ public static void ConfigureServices(IServiceCollection services)
     services.AddScoped<MovementEngine>();
 }
 ```
+
+Most registrations are plain `Add*<T>` calls because the classes accept
+`IOptions<IdleRpgConfig>` and resolve their own config values.
 
 The plugin class itself shrinks to:
 
@@ -227,6 +205,43 @@ public sealed class JoinHandler
 
 The `MessagePenaltyHandler` has two `[OnEvent]` methods (one for
 `MessageEvent`, one for `NoticeEvent`) — both get the attribute.
+
+### Constructor changes for DI compatibility
+
+Several classes currently take raw config values or file paths. Change
+them to accept `IOptions<IdleRpgConfig>` so DI can construct them
+directly without factory lambdas.
+
+#### `TsvPlayerStore` / `TsvItemStore`
+
+Change from `string path` to `IOptions<IdleRpgConfig>`, reading the
+relevant path property internally. Additionally, `Load` must return an
+empty collection if the backing file does not exist (rather than the
+caller checking `File.Exists` before calling `Load`). Document this
+contract on `IPlayerStore.Load` and `IItemStore.Load`.
+
+#### `PlayerRepository`
+
+Change constructor to accept `IPlayerStore` and `IOptions<IdleRpgConfig>`
+and call `store.Load()` itself. Since `Load` now handles missing files,
+no `File.Exists` check needed.
+
+#### `MapItemManager`
+
+Change constructor to accept `IItemStore` and `IGameClock`. Since
+`IItemStore.Load` now returns `[]` for missing files, no null/existence
+check needed.
+
+#### `LevelCalculator` / `PenaltyCalculator`
+
+Change from raw numeric parameters to `IOptions<IdleRpgConfig>`, reading
+`RpBase`, `RpStep`, `RpPenStep`, `LimitPen` internally.
+`PenaltyCalculator` still takes `LevelCalculator` via DI.
+
+#### `ModifierLog`
+
+Change from `string? path` to `IOptions<IdleRpgConfig>`, reading
+`ModsFile` internally.
 
 ### Special cases requiring refactoring
 
@@ -331,6 +346,15 @@ will inject the same instance everywhere. This preserves the current
 | `src/Commands/Admin/*.cs` (24 files) | Add `[HandlerGroup]` + `[OnCommand]` on `Execute` |
 | `src/Events/*.cs` (5 files) | Add `[HandlerGroup]` + `[OnEvent]` on `Handle` |
 | `src/Handlers/MessagePenaltyHandler.cs` | Add `[HandlerGroup]` + `[OnEvent]` on both methods |
+| `src/Persistence/TsvPlayerStore.cs` | Accept `IOptions<IdleRpgConfig>`; handle missing file in `Load` |
+| `src/Persistence/TsvItemStore.cs` | Accept `IOptions<IdleRpgConfig>`; handle missing file in `Load` |
+| `src/Persistence/IPlayerStore.cs` | Document that `Load` returns `[]` if backing store doesn't exist |
+| `src/Persistence/IItemStore.cs` | Document that `Load` returns `[]` if backing store doesn't exist |
+| `src/Services/PlayerRepository.cs` | Accept `IPlayerStore` + `IOptions<IdleRpgConfig>`; load in constructor |
+| `src/Services/MapItemManager.cs` | Accept `IItemStore` + `IGameClock`; load in constructor |
+| `src/Engine/LevelCalculator.cs` | Accept `IOptions<IdleRpgConfig>` instead of raw values |
+| `src/Engine/PenaltyCalculator.cs` | Accept `IOptions<IdleRpgConfig>` instead of raw values |
+| `src/Engine/ModifierLog.cs` | Accept `IOptions<IdleRpgConfig>` instead of raw path |
 | `src/Commands/RegisterCommand.cs` | Replace `string botNick` with `IOptions<MarvConfiguration>`; self-manage rate limit |
 | `src/Commands/Admin/RehashCommand.cs` | Replace `Action? onRehash` with `IOptionsMonitor<IdleRpgConfig>` |
 | `src/Commands/InfoCommand.cs` | Remove `RegisterCommand` dependency; use shared stat |
