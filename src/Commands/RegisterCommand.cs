@@ -24,12 +24,6 @@ public sealed class RegisterCommand
 
     private long _lastReg;
 
-    /// <summary>Count of registrations this period.</summary>
-    public int Registrations { get; private set; }
-
-    /// <summary>Resets the registration rate limiter (called each tick).</summary>
-    public void ResetLastReg() => _lastReg = 0;
-
     /// <summary>Creates a new instance.</summary>
     public RegisterCommand(PlayerRepository players, IGameClock clock, Random rng, IOptions<MarvConfiguration> marvConfig, IdleRpgConfig config, IBot bot, PasswordService passwords, IChannelMessenger messenger, ChannelTracker channelTracker)
     {
@@ -139,7 +133,6 @@ public sealed class RegisterCommand
         if (_config.VoiceOnLogin)
             await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
 
-        Registrations++;
         _lastReg = now;
 
         var player = new Player

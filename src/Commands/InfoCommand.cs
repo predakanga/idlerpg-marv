@@ -9,16 +9,14 @@ namespace Marv.Plugins.IdleRpg.Commands;
 public sealed class InfoCommand
 {
     private readonly PlayerRepository _players;
-    private readonly RegisterCommand _registerCommand;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public InfoCommand(PlayerRepository players, RegisterCommand registerCommand, IdleRpgConfig config, IBot bot, IChannelMessenger messenger)
+    public InfoCommand(PlayerRepository players, IdleRpgConfig config, IBot bot, IChannelMessenger messenger)
     {
         _players = players;
-        _registerCommand = registerCommand;
         _config = config;
         _bot = bot;
         _messenger = messenger;
@@ -58,7 +56,7 @@ public sealed class InfoCommand
 
             await _messenger.SendToUser(nick,
                 $"{onlineCount} IRPG users online of {totalCount} total users. " +
-                $"{_registerCommand.Registrations} accounts created since startup. " +
+                $"{_players.Registrations} accounts created since startup. " +
                 $"PAUSE_MODE is {(_config.PauseMode ? 1 : 0)}, SILENT_MODE is {(int)_config.SilentMode}. " +
                 $"Admins online: {admins}. " +
                 $"Outgoing queue: {queueSize}. " +

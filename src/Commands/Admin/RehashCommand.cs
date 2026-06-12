@@ -1,5 +1,6 @@
 using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Services;
+using Microsoft.Extensions.Options;
 
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
@@ -8,14 +9,16 @@ public sealed class RehashCommand
 {
     private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
-    private readonly Action? _onRehash;
+    private readonly IdleRpgConfig _config;
+    private readonly IOptionsMonitor<IdleRpgConfig> _configMonitor;
 
     /// <summary>Creates a new instance.</summary>
-    public RehashCommand(PlayerRepository players, IChannelMessenger messenger, Action? onRehash = null)
+    public RehashCommand(PlayerRepository players, IChannelMessenger messenger, IdleRpgConfig config, IOptionsMonitor<IdleRpgConfig> configMonitor)
     {
         _players = players;
         _messenger = messenger;
-        _onRehash = onRehash;
+        _config = config;
+        _configMonitor = configMonitor;
     }
 
     /// <summary>Executes the REHASH command.</summary>
@@ -28,7 +31,7 @@ public sealed class RehashCommand
             return;
         }
 
-        _onRehash?.Invoke();
+        _config.CopyFrom(_configMonitor.CurrentValue);
         await _messenger.SendToUser(nick, "Reread config file.", ct);
     }
 }

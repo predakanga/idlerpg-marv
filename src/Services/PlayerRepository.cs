@@ -35,10 +35,14 @@ public sealed class PlayerRepository
     public bool ExistsCaseInsensitive(string name) =>
         _players.Keys.Any(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Count of registrations since startup.</summary>
+    public int Registrations { get; private set; }
+
     /// <summary>Adds a player to the repository.</summary>
     public void Add(Player player)
     {
         _players[player.Name] = player;
+        Registrations++;
         if (player.Online && !string.IsNullOrEmpty(player.Nick))
             _nickIndex[player.Nick] = player.Name;
     }

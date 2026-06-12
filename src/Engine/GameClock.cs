@@ -77,13 +77,10 @@ public sealed class GameClock
     /// <summary>Initializes the tick timer (called when the bot joins the channel).</summary>
     public void InitializeTickTime() => _lastTime = _clock.Now;
 
-    /// <summary>Resets the registration rate limiter (called each tick).</summary>
-    public Action? OnTickStarted { get; set; }
-
     /// <summary>Runs one game tick.</summary>
     public async Task Tick(CancellationToken ct)
     {
-        OnTickStarted?.Invoke();
+        CheckSplits();
         var online = _players.OnlineCount;
         if (online == 0) return;
 
@@ -282,6 +279,25 @@ public sealed class GameClock
             var parts = key.Split(':');
             if (parts.Length == 2 && int.TryParse(parts[0], out var x) && int.TryParse(parts[1], out var y))
                 _mapItems.CleanupEmpty(x, y);
+        }
+    }
+
+    private void CheckSplits()
+    {
+        if (!_config.DetectSplits) return;
+
+        var expired = _netsplitTracker.GetExpiredSplits(_clock.Now, _config.SplitWait);
+
+        foreach (var (hostmask, account) in expired)
+        {
+            if (_players[account] is { } player)
+            {
+                var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
+                player.PenQuit += pen;
+                player.Next += pen;
+                _players.SetOffline(account);
+            }
+            _netsplitTracker.RemoveSplit(hostmask);
         }
     }
 }

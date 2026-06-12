@@ -67,24 +67,4 @@ public sealed class QuitHandler
 
         _channelTracker.TrackLeave(nick);
     }
-
-    /// <summary>Removes expired split entries and applies quit penalties.</summary>
-    public void CheckSplits()
-    {
-        if (!_config.DetectSplits) return;
-
-        var expired = _netsplitTracker.GetExpiredSplits(_clock.Now, _config.SplitWait);
-
-        foreach (var (hostmask, account) in expired)
-        {
-            if (_players[account] is { } player)
-            {
-                var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
-                player.PenQuit += pen;
-                player.Next += pen;
-                _players.SetOffline(account);
-            }
-            _netsplitTracker.RemoveSplit(hostmask);
-        }
-    }
 }
