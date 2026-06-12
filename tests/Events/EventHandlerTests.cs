@@ -33,22 +33,23 @@ public class JoinHandlerTests
             BotChan = "#test", RpBase = 600, DetectSplits = true,
             SplitWait = 900, VoiceOnLogin = true, AutoLogin = true,
         };
-        var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
+        var levelCalc = TestFactory.LevelCalc(_config);
+        var penaltyCalc = TestFactory.PenaltyCalc(levelCalc, _config);
 
         _testClock = new TestGameClock();
         var rng = new Random(42);
-        var mapItems = new MapItemManager();
-        _repo = new PlayerRepository();
+        var mapItems = TestFactory.MapItems(_testClock);
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, _config, TestFactory.ModLog());
         _channelTracker = new ChannelTracker();
         _netsplitTracker = new NetsplitTracker();
 
-        var eventEngine = new EventEngine(_repo, _testClock, rng, mapItems, _config, messenger, [], []);
-        var combatEngine = new CombatEngine(_repo, _bot, rng, "IdleBot", _config, messenger);
+        var eventEngine = new EventEngine(_repo, _testClock, rng, mapItems, _config, messenger, TestFactory.EmptyTexts());
+        var combatEngine = new CombatEngine(_repo, _bot, rng, TestFactory.MarvOpts(), _config, messenger);
         var movementEngine = new MovementEngine(_repo, _testClock, rng, mapItems, _config, combatEngine, eventEngine, messenger);
-        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, _config, messenger, []);
-        var gameClock = new GameClock(_repo, _testClock, levelCalc, rng, mapItems, _config, _bot, "IdleBot", messenger, _channelTracker, Substitute.For<Marv.Plugins.IdleRpg.Persistence.IPlayerStore>(), eventEngine, combatEngine, movementEngine, questEngine);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, _config, messenger, TestFactory.EmptyTexts());
+        var gameClock = new GameClock(_repo, _testClock, levelCalc, rng, mapItems, _config, _bot, TestFactory.MarvOpts(), messenger, _channelTracker, new InMemoryPlayerStore(), eventEngine, combatEngine, movementEngine, questEngine, _netsplitTracker, penaltyCalc);
 
         _handler = new JoinHandler(_repo, _testClock, _config, _bot, messenger, _channelTracker, _netsplitTracker, gameClock);
     }
@@ -270,18 +271,18 @@ public class QuitHandlerTests
         {
             BotChan = "#test", RpBase = 600, DetectSplits = true, SplitWait = 900,
         };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
-        var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
+        var levelCalc = TestFactory.LevelCalc(config);
+        var penaltyCalc = TestFactory.PenaltyCalc(levelCalc, config);
 
         _testClock = new TestGameClock();
         var rng = new Random(42);
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _channelTracker = new ChannelTracker();
         _netsplitTracker = new NetsplitTracker();
-        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, []);
-        _handler = new QuitHandler(_repo, _testClock, config, _bot, "IdleBot", questEngine, penaltyCalc, _channelTracker, _netsplitTracker);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, TestFactory.EmptyTexts());
+        _handler = new QuitHandler(_repo, _testClock, config, _bot, TestFactory.MarvOpts(), questEngine, penaltyCalc, _channelTracker, _netsplitTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -334,21 +335,6 @@ public class QuitHandlerTests
         Assert.Equal(5000, _repo["Hero"]!.Next);
         Assert.NotNull(_netsplitTracker.TryGetSplit("HeroNick!u@host"));
     }
-
-    [Fact]
-    public void CheckSplits_ExpiresOldSplits()
-    {
-        _repo.Add(new Player
-        {
-            Name = "Hero", Nick = "HeroNick", Online = true, Level = 5, Next = 5000,
-        });
-        _netsplitTracker.RecordSplit("HeroNick!u@host", _testClock.Now - 1000, "Hero");
-
-        _handler.CheckSplits();
-
-        Assert.Null(_netsplitTracker.TryGetSplit("HeroNick!u@host"));
-        Assert.True(_repo["Hero"]!.Next > 5000);
-    }
 }
 
 public class PartHandlerTests
@@ -367,16 +353,16 @@ public class PartHandlerTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", RpBase = 600 };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
-        var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
+        var levelCalc = TestFactory.LevelCalc(config);
+        var penaltyCalc = TestFactory.PenaltyCalc(levelCalc, config);
 
         _testClock = new TestGameClock();
         var rng = new Random(42);
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _channelTracker = new ChannelTracker();
-        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, []);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, TestFactory.EmptyTexts());
         _handler = new PartHandler(_repo, questEngine, penaltyCalc, _bot, _channelTracker);
     }
 
@@ -434,17 +420,17 @@ public class NickChangeHandlerTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", RpBase = 600 };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
-        var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
+        var levelCalc = TestFactory.LevelCalc(config);
+        var penaltyCalc = TestFactory.PenaltyCalc(levelCalc, config);
 
         _testClock = new TestGameClock();
         var rng = new Random(42);
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _channelTracker = new ChannelTracker();
-        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, []);
-        _handler = new NickChangeHandler(_repo, _bot, "IdleBot", questEngine, penaltyCalc, _channelTracker);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, TestFactory.EmptyTexts());
+        _handler = new NickChangeHandler(_repo, _bot, TestFactory.MarvOpts(), questEngine, penaltyCalc, _channelTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -496,16 +482,16 @@ public class KickHandlerTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", RpBase = 600 };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
-        var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
+        var levelCalc = TestFactory.LevelCalc(config);
+        var penaltyCalc = TestFactory.PenaltyCalc(levelCalc, config);
 
         _testClock = new TestGameClock();
         var rng = new Random(42);
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _channelTracker = new ChannelTracker();
-        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, []);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, TestFactory.EmptyTexts());
         _handler = new KickHandler(_repo, questEngine, penaltyCalc, _bot, _channelTracker);
     }
 

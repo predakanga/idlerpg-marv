@@ -1,11 +1,12 @@
 using Marv.Plugins.IdleRpg.Engine;
+using Marv.Plugins.IdleRpg.Tests.Services;
 using Xunit;
 
 namespace Marv.Plugins.IdleRpg.Tests.Engine;
 
 public class LevelCalculatorTests
 {
-    private readonly LevelCalculator _calc = new(600, 1.16, 1.14);
+    private readonly LevelCalculator _calc = new(TestFactory.Opts(new IdleRpgConfig { RpBase = 600, RpStep = 1.16, RpPenStep = 1.14 }));
 
     [Fact]
     public void Ttl_Level0_ReturnsBase()

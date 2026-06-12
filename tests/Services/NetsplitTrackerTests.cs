@@ -49,7 +49,7 @@ public class NetsplitTrackerTests
     [Fact]
     public void SnapshotOnlinePlayers_BuildsPrevOnlineAndMarksOffline()
     {
-        var players = new PlayerRepository();
+        var players = TestFactory.EmptyRepo();
         players.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
@@ -73,7 +73,7 @@ public class NetsplitTrackerTests
     [Fact]
     public void ClearPrevOnline_ClearsEntries()
     {
-        var players = new PlayerRepository();
+        var players = TestFactory.EmptyRepo();
         players.Add(new Player { Name = "Hero", Nick = "H", Online = true, UserHost = "H!u@h" });
         _tracker.SnapshotOnlinePlayers(players);
 

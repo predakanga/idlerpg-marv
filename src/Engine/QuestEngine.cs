@@ -28,7 +28,7 @@ public sealed class QuestEngine
         Random rng,
         IdleRpgConfig config,
         IChannelMessenger messenger,
-        IReadOnlyList<EventTextLoader.QuestTemplate> questTexts)
+        EventTextLoader.EventTexts eventTexts)
     {
         _players = players;
         _clock = clock;
@@ -36,7 +36,7 @@ public sealed class QuestEngine
         _rng = rng;
         _config = config;
         _messenger = messenger;
-        _questTexts = questTexts;
+        _questTexts = eventTexts.Quests;
     }
 
     /// <summary>

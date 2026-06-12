@@ -22,10 +22,10 @@ public class CombatEngineTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
-        _engine = new CombatEngine(_repo, _bot, new Random(42), "IdleBot", config, messenger);
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
+        _engine = new CombatEngine(_repo, _bot, new Random(42), TestFactory.MarvOpts(), config, messenger);
     }
 
     [Fact]

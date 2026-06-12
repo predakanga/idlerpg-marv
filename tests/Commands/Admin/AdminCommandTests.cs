@@ -8,6 +8,7 @@ using Marv.Plugins.IdleRpg.Persistence;
 using Marv.Plugins.IdleRpg.Security;
 using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 
@@ -27,11 +28,11 @@ public class DelCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new DelCommand(_repo, messenger);
     }
 
@@ -91,10 +92,10 @@ public class MkadminCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new MkadminCommand(_repo, config, messenger);
     }
 
@@ -135,10 +136,10 @@ public class DeladminCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new DeladminCommand(_repo, config, messenger);
     }
 
@@ -180,10 +181,10 @@ public class PushCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new PushCommand(_repo, messenger);
     }
 
@@ -234,10 +235,10 @@ public class PauseCommandTests
         _bot.Self.Returns(self);
 
         _config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, _config, TestFactory.ModLog());
         _command = new PauseCommand(_repo, _config, messenger);
     }
 
@@ -281,10 +282,10 @@ public class SilentCommandTests
         _bot.Self.Returns(self);
 
         _config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, _config, TestFactory.ModLog());
         _command = new SilentCommand(_repo, _config, messenger);
     }
 
@@ -323,10 +324,10 @@ public class ChclassCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new ChclassCommand(_repo, messenger);
     }
 
@@ -367,10 +368,10 @@ public class ChuserCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new ChuserCommand(_repo, messenger);
     }
 
@@ -413,10 +414,10 @@ public class MoveCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new MoveCommand(_repo, messenger);
     }
 
@@ -458,9 +459,9 @@ public class FightCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new FightCommand(_repo, messenger);
     }
 
@@ -501,9 +502,9 @@ public class TeleportCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var repo = new PlayerRepository();
+        var repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new TeleportCommand(repo, messenger);
     }
 
@@ -544,10 +545,10 @@ public class ClearqCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new ClearqCommand(_repo, _bot, messenger);
     }
 
@@ -602,7 +603,7 @@ public class RehashCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test", Owner = "AdminChar" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
         _repo.Add(new Player { Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true });
     }
 
@@ -620,16 +621,19 @@ public class RehashCommandTests
     }
 
     [Fact]
-    public async Task Admin_InvokesCallbackAndConfirms()
+    public async Task Admin_CopiesConfigAndConfirms()
     {
-        var rehashed = false;
-        var config = new IdleRpgConfig { BotChan = "#test" };
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
-        var command = new RehashCommand(_repo, messenger, () => rehashed = true);
+        var config = new IdleRpgConfig { BotChan = "#test", RpBase = 600 };
+        var updatedConfig = new IdleRpgConfig { BotChan = "#test", RpBase = 1200 };
+        var monitor = Substitute.For<IOptionsMonitor<IdleRpgConfig>>();
+        monitor.CurrentValue.Returns(updatedConfig);
+
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
+        var command = new RehashCommand(_repo, messenger, config, monitor);
 
         await command.Execute(MakeCtx("Admin"), CancellationToken.None);
 
-        Assert.True(rehashed);
+        Assert.Equal(1200, config.RpBase);
         await _bot.Received().SendMessageAsync("Admin",
             "Reread config file.", Arg.Any<CancellationToken>());
     }
@@ -639,8 +643,11 @@ public class RehashCommandTests
     {
         _repo.Add(new Player { Name = "Regular", Nick = "User", Online = true });
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
-        var command = new RehashCommand(_repo, messenger);
+        var monitor = Substitute.For<IOptionsMonitor<IdleRpgConfig>>();
+        monitor.CurrentValue.Returns(config);
+
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
+        var command = new RehashCommand(_repo, messenger, config, monitor);
 
         await command.Execute(MakeCtx("User"), CancellationToken.None);
 

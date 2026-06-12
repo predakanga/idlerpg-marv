@@ -26,8 +26,7 @@ public sealed class EventEngine
         MapItemManager mapItems,
         IdleRpgConfig config,
         IChannelMessenger messenger,
-        IReadOnlyList<string> calamityTexts,
-        IReadOnlyList<string> godsendTexts)
+        EventTextLoader.EventTexts eventTexts)
     {
         _players = players;
         _clock = clock;
@@ -35,8 +34,8 @@ public sealed class EventEngine
         _mapItems = mapItems;
         _config = config;
         _messenger = messenger;
-        _calamityTexts = calamityTexts;
-        _godsendTexts = godsendTexts;
+        _calamityTexts = eventTexts.Calamities;
+        _godsendTexts = eventTexts.Godsends;
     }
 
     /// <summary>Hand of God: random player gains or loses 5-75% of TTL.</summary>

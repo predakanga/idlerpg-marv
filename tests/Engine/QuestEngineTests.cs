@@ -29,13 +29,13 @@ public class QuestEngineTests
             RpBase = 600,
             WriteQuestFile = false,
         };
-        var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
+        var levelCalc = TestFactory.LevelCalc(_config);
         _testClock = new TestGameClock();
         var rng = new Random(42);
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
-        _engine = new QuestEngine(_repo, _testClock, levelCalc, rng, _config, messenger, []);
+        var messenger = new ChannelMessenger(_bot, _config, TestFactory.ModLog());
+        _engine = new QuestEngine(_repo, _testClock, levelCalc, rng, _config, messenger, TestFactory.EmptyTexts());
     }
 
     [Fact]
@@ -140,7 +140,6 @@ public class QuestEngineTests
         await _engine.QuestPenCheck("P0", CancellationToken.None);
 
         Assert.False(_engine.Quest.IsActive);
-        // All online players should have increased TTL from the 15-step penalty
         foreach (var i in Enumerable.Range(0, 5))
         {
             Assert.True(_repo[$"P{i}"]!.Next > 1000);

@@ -33,11 +33,11 @@ public class MessagePenaltyHandlerTests
             RpBase = 600,
             AdvertBan = true,
         };
-        var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
-        var penaltyCalc = new PenaltyCalculator(levelCalc, _config.RpBase, _config.LimitPen);
+        var levelCalc = TestFactory.LevelCalc(_config);
+        var penaltyCalc = TestFactory.PenaltyCalc(levelCalc, _config);
 
         _testClock = new TestGameClock();
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
         _channelTracker = new ChannelTracker();
         _handler = new MessagePenaltyHandler(_repo, _testClock, _config, _bot, penaltyCalc, _channelTracker);

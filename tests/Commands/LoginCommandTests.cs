@@ -29,9 +29,9 @@ public class LoginCommandTests
 
         _config = new IdleRpgConfig { BotChan = "#test" };
         var clock = new TestGameClock();
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, _config, TestFactory.ModLog());
         _channelTracker = new ChannelTracker();
         _command = new LoginCommand(_repo, clock, _config, _bot, new PasswordService(), messenger, _channelTracker);
     }

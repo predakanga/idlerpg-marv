@@ -26,15 +26,15 @@ public class LogoutCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
-        var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
+        var levelCalc = TestFactory.LevelCalc(config);
+        var penaltyCalc = TestFactory.PenaltyCalc(levelCalc, config);
         var clock = new TestGameClock();
         var rng = new Random(42);
 
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
-        var questEngine = new QuestEngine(_repo, clock, levelCalc, rng, config, messenger, []);
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
+        var questEngine = new QuestEngine(_repo, clock, levelCalc, rng, config, messenger, TestFactory.EmptyTexts());
         _command = new LogoutCommand(_repo, questEngine, penaltyCalc, messenger);
     }
 
@@ -85,9 +85,9 @@ public class WhoamiCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new WhoamiCommand(_repo, messenger);
     }
 
@@ -134,9 +134,9 @@ public class NewpassCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new NewpassCommand(_repo, new PasswordService(), messenger);
     }
 
@@ -179,9 +179,9 @@ public class AlignCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new AlignCommand(_repo, messenger);
     }
 
@@ -222,9 +222,9 @@ public class RemovemeCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
         _command = new RemovemeCommand(_repo, messenger);
     }
 
@@ -264,13 +264,13 @@ public class QuestCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
+        var levelCalc = TestFactory.LevelCalc(config);
         var clock = new TestGameClock();
         var rng = new Random(42);
-        var repo = new PlayerRepository();
+        var repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
-        var questEngine = new QuestEngine(repo, clock, levelCalc, rng, config, messenger, []);
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
+        var questEngine = new QuestEngine(repo, clock, levelCalc, rng, config, messenger, TestFactory.EmptyTexts());
         _command = new QuestCommand(questEngine, clock, config, messenger);
     }
 
@@ -311,9 +311,9 @@ public class HelpCommandTests
         _bot.Self.Returns(self);
 
         _config = new IdleRpgConfig { BotChan = "#test" };
-        var repo = new PlayerRepository();
+        var repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, _config, TestFactory.ModLog());
         _command = new HelpCommand(repo, _config, messenger);
     }
 
@@ -362,14 +362,11 @@ public class InfoCommandTests
         _bot.OutboundQueueCount.Returns(5);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var clock = new TestGameClock();
-        var rng = new Random(42);
 
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
-        var registerCommand = new RegisterCommand(_repo, clock, rng, "IdleBot", config, _bot, new PasswordService(), messenger, new ChannelTracker());
-        _command = new InfoCommand(_repo, registerCommand, config, _bot, messenger);
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
+        _command = new InfoCommand(_repo, config, _bot, messenger);
     }
 
     private CommandContext MakeCtx()

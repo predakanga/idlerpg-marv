@@ -30,11 +30,11 @@ public class RegisterCommandTests
         _config = new IdleRpgConfig { BotChan = "#test" };
         var clock = new TestGameClock();
         var rng = new Random(42);
-        _repo = new PlayerRepository();
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
+        var messenger = new ChannelMessenger(_bot, _config, TestFactory.ModLog());
         _channelTracker = new ChannelTracker();
-        _command = new RegisterCommand(_repo, clock, rng, "IdleBot", _config, _bot, new PasswordService(), messenger, _channelTracker);
+        _command = new RegisterCommand(_repo, clock, rng, TestFactory.MarvOpts(), _config, _bot, new PasswordService(), messenger, _channelTracker);
     }
 
     private CommandContext MakeCtx(params string[] args)

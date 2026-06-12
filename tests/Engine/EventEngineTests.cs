@@ -24,11 +24,11 @@ public class EventEngineTests
 
         var config = new IdleRpgConfig { BotChan = "#test" };
         var clock = new TestGameClock();
-        _repo = new PlayerRepository();
-        _mapItems = new MapItemManager();
+        _repo = TestFactory.EmptyRepo();
+        _mapItems = TestFactory.MapItems(clock);
 
-        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
-        _engine = new EventEngine(_repo, clock, new Random(42), _mapItems, config, messenger, [], []);
+        var messenger = new ChannelMessenger(_bot, config, TestFactory.ModLog());
+        _engine = new EventEngine(_repo, clock, new Random(42), _mapItems, config, messenger, TestFactory.EmptyTexts());
     }
 
     [Fact]
@@ -43,7 +43,6 @@ public class EventEngineTests
         var originalNext = _repo["Hero"]!.Next;
         await _engine.HandOfGod(CancellationToken.None);
 
-        // TTL should have changed (either increased or decreased)
         Assert.NotEqual(originalNext, _repo["Hero"]!.Next);
         await _bot.Received().SendMessageAsync("#test", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -99,21 +98,18 @@ public class EventEngineTests
             Alignment = Alignment.Evil, Next = 10000
         });
 
-        // Run multiple times to ensure at least one punishment path is hit
         for (var i = 0; i < 50; i++)
         {
             _repo["Evil1"]!.Next = 10000;
             await _engine.Evilness(CancellationToken.None);
         }
 
-        // After 50 tries, at least some should have had TTL changed
         await _bot.Received().SendMessageAsync("#test", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task War_NoPlayers_StillRuns()
     {
-        // War with no players should still produce output
         await _engine.War(CancellationToken.None);
         await _bot.Received().SendMessageAsync("#test",
             Arg.Is<string>(s => s.Contains("war between")),
@@ -137,7 +133,6 @@ public class EventEngineTests
 
         await _engine.War(CancellationToken.None);
 
-        // At least some players should have modified TTLs
         var anyChanged = _repo.All.Any(p => p.Next != 10000);
         Assert.True(anyChanged);
     }
@@ -153,7 +148,6 @@ public class EventEngineTests
 
         await _engine.FindItem("Hero", CancellationToken.None);
 
-        // Should have sent a notice about finding/tossing an item
         await _bot.Received().SendNoticeAsync("HeroNick", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 

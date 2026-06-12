@@ -26,12 +26,12 @@ public class MovementEngineTests
         _config = new IdleRpgConfig { BotChan = "#test", MapX = 500, MapY = 500, SelfClock = 1 };
         var clock = new TestGameClock();
         var rng = new Random(42);
-        var mapItems = new MapItemManager();
-        _repo = new PlayerRepository();
+        var mapItems = TestFactory.MapItems(clock);
+        _repo = TestFactory.EmptyRepo();
 
-        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
-        var combat = new CombatEngine(_repo, _bot, rng, "IdleBot", _config, messenger);
-        var events = new EventEngine(_repo, clock, rng, mapItems, _config, messenger, [], []);
+        var messenger = new ChannelMessenger(_bot, _config, TestFactory.ModLog());
+        var combat = new CombatEngine(_repo, _bot, rng, TestFactory.MarvOpts(), _config, messenger);
+        var events = new EventEngine(_repo, clock, rng, mapItems, _config, messenger, TestFactory.EmptyTexts());
         _engine = new MovementEngine(_repo, clock, rng, mapItems, _config, combat, events, messenger);
         _quest = new Quest();
     }
@@ -48,7 +48,6 @@ public class MovementEngineTests
         var origX = _repo["Hero"]!.X;
         var origY = _repo["Hero"]!.Y;
 
-        // Run enough times that at least one move happens
         for (var i = 0; i < 100; i++)
             await _engine.MovePlayers(_quest, CancellationToken.None);
 
@@ -80,11 +79,9 @@ public class MovementEngineTests
             X = _config.MapX, Y = _config.MapY
         });
 
-        // Run many times to hit edge wrapping
         for (var i = 0; i < 1000; i++)
             await _engine.MovePlayers(_quest, CancellationToken.None);
 
-        // Player should still be within map bounds
         Assert.InRange(_repo["Edge"]!.X, 0, _config.MapX);
         Assert.InRange(_repo["Edge"]!.Y, 0, _config.MapY);
     }
