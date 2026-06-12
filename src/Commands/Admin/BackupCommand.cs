@@ -1,0 +1,36 @@
+using Marv.Core.Plugin;
+using Marv.Plugins.IdleRpg.Persistence;
+using Marv.Plugins.IdleRpg.Services;
+
+namespace Marv.Plugins.IdleRpg.Commands.Admin;
+
+/// <summary>Handles the BACKUP command.</summary>
+public sealed class BackupCommand
+{
+    private readonly GameState _state;
+    private readonly IdleRpgConfig _config;
+    private readonly IChannelMessenger _messenger;
+
+    /// <summary>Creates a new instance.</summary>
+    public BackupCommand(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
+    {
+        _state = state;
+        _config = config;
+        _messenger = messenger;
+    }
+
+    /// <summary>Executes the BACKUP command.</summary>
+    public async Task Execute(CommandContext ctx, CancellationToken ct)
+    {
+        var nick = ctx.Sender.Nick;
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        {
+            await _messenger.SendToUser(nick, "You do not have access to BACKUP.", ct);
+            return;
+        }
+
+        var ts = _state.Clock.Now;
+        DatabaseBackup.Backup(_config.DbFile, _config.ItemDbFile, ts);
+        await _messenger.SendToUser(nick, $"{_config.DbFile} copied to .dbbackup/{_config.DbFile}{ts}", ct);
+    }
+}

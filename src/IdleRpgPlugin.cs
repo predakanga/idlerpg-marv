@@ -1,7 +1,10 @@
 using Marv.Core.Events;
 using Marv.Core.Platform;
 using Marv.Core.Plugin;
+using Marv.Plugins.IdleRpg.Commands;
+using Marv.Plugins.IdleRpg.Commands.Admin;
 using Marv.Plugins.IdleRpg.Engine;
+using Marv.Plugins.IdleRpg.Events;
 using Marv.Plugins.IdleRpg.Handlers;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Persistence;
@@ -18,13 +21,56 @@ namespace Marv.Plugins.IdleRpg;
 /// </summary>
 public class IdleRpgPlugin : MarvPlugin
 {
-    private readonly IOptionsMonitor<IdleRpgConfig> _configMonitor;
     private readonly IdleRpgConfig _config;
-    private readonly GameState _state;
-    private readonly PlayerCommandHandlers _playerCommands;
-    private readonly AdminCommandHandlers _adminCommands;
-    private readonly ChannelEventHandlers _channelEvents;
+    private readonly IOptionsMonitor<IdleRpgConfig> _configMonitor;
+
+    // Player commands
+    private readonly RegisterCommand _registerCommand;
+    private readonly LoginCommand _loginCommand;
+    private readonly LogoutCommand _logoutCommand;
+    private readonly WhoamiCommand _whoamiCommand;
+    private readonly NewpassCommand _newpassCommand;
+    private readonly AlignCommand _alignCommand;
+    private readonly RemovemeCommand _removemeCommand;
+    private readonly QuestCommand _questCommand;
+    private readonly StatusCommand _statusCommand;
+    private readonly HelpCommand _helpCommand;
+    private readonly InfoCommand _infoCommand;
+
+    // Admin commands
+    private readonly DelCommand _delCommand;
+    private readonly DeloldCommand _deloldCommand;
+    private readonly MkadminCommand _mkadminCommand;
+    private readonly DeladminCommand _deladminCommand;
+    private readonly HogCommand _hogCommand;
+    private readonly ChpassCommand _chpassCommand;
+    private readonly ChuserCommand _chuserCommand;
+    private readonly ChclassCommand _chclassCommand;
+    private readonly PushCommand _pushCommand;
+    private readonly PauseCommand _pauseCommand;
+    private readonly SilentCommand _silentCommand;
+    private readonly BackupCommand _backupCommand;
+    private readonly ReloaddbCommand _reloaddbCommand;
+    private readonly DieCommand _dieCommand;
+    private readonly RestartCommand _restartCommand;
+    private readonly JumpCommand _jumpCommand;
+    private readonly ClearqCommand _clearqCommand;
+    private readonly RehashCommand _rehashCommand;
+    private readonly IrcCommand _ircCommand;
+    private readonly TopicCommand _topicCommand;
+    private readonly MoveCommand _moveCommand;
+    private readonly PitCommand _pitCommand;
+    private readonly FightCommand _fightCommand;
+    private readonly TeleportCommand _teleportCommand;
+
+    // Event handlers
+    private readonly JoinHandler _joinHandler;
+    private readonly QuitHandler _quitHandler;
+    private readonly PartHandler _partHandler;
+    private readonly KickHandler _kickHandler;
+    private readonly NickChangeHandler _nickChangeHandler;
     private readonly MessagePenaltyHandler _messagePenalty;
+
     private readonly GameClock _gameClock;
 
     /// <summary>
@@ -49,7 +95,7 @@ public class IdleRpgPlugin : MarvPlugin
             : [];
         var playerRepo = new PlayerRepository(players);
 
-        _state = new GameState
+        var state = new GameState
         {
             Clock = clock,
             LevelCalc = levelCalc,
@@ -60,238 +106,279 @@ public class IdleRpgPlugin : MarvPlugin
         };
 
         var passwords = new PasswordService();
-        var messenger = new ChannelMessenger(bot, _config, _state.ModLog, _state);
+        var messenger = new ChannelMessenger(bot, _config, state.ModLog, state);
         var channelTracker = new ChannelTracker();
         var netsplitTracker = new NetsplitTracker();
         var playerStore = new TsvPlayerStore(_config.DbFile);
         var itemStore = new TsvItemStore(_config.ItemDbFile);
         var eventTexts = EventTextLoader.Load(_config.EventsFile);
-        var questEngine = new QuestEngine(_state, _config, messenger, eventTexts.Quests);
-        var eventEngine = new EventEngine(_state, _config, messenger, eventTexts.Calamities, eventTexts.Godsends);
-        var combatEngine = new CombatEngine(_state, _config, messenger);
-        var movementEngine = new MovementEngine(_state, _config, combatEngine, eventEngine, messenger);
+        var questEngine = new QuestEngine(state, _config, messenger, eventTexts.Quests);
+        var eventEngine = new EventEngine(state, _config, messenger, eventTexts.Calamities, eventTexts.Godsends);
+        var combatEngine = new CombatEngine(state, _config, messenger);
+        var movementEngine = new MovementEngine(state, _config, combatEngine, eventEngine, messenger);
 
-        _playerCommands = new PlayerCommandHandlers(_state, _config, bot, questEngine, penaltyCalc, passwords, messenger, channelTracker);
-        _adminCommands = new AdminCommandHandlers(_state, _config, bot, eventEngine, combatEngine, passwords, messenger, playerStore,
-            onRehash: () => _config.CopyFrom(_configMonitor.CurrentValue));
+        // Player commands
+        _registerCommand = new RegisterCommand(state, _config, bot, passwords, messenger, channelTracker);
+        _loginCommand = new LoginCommand(state, _config, bot, passwords, messenger, channelTracker);
+        _logoutCommand = new LogoutCommand(state, questEngine, penaltyCalc, messenger);
+        _whoamiCommand = new WhoamiCommand(state, messenger);
+        _newpassCommand = new NewpassCommand(state, passwords, messenger);
+        _alignCommand = new AlignCommand(state, messenger);
+        _removemeCommand = new RemovemeCommand(state, messenger);
+        _questCommand = new QuestCommand(state, _config, messenger);
+        _statusCommand = new StatusCommand(state, _config, messenger);
+        _helpCommand = new HelpCommand(state, _config, messenger);
+        _infoCommand = new InfoCommand(state, _config, bot, messenger);
 
-        _channelEvents = new ChannelEventHandlers(_state, _config, bot, questEngine, penaltyCalc, messenger, channelTracker, netsplitTracker);
-        _messagePenalty = new MessagePenaltyHandler(_state, _config, bot, penaltyCalc, channelTracker);
-        _gameClock = new GameClock(_state, _config, bot, messenger, channelTracker, playerStore, eventEngine, combatEngine, movementEngine, questEngine);
+        // Admin commands
+        _delCommand = new DelCommand(state, messenger);
+        _deloldCommand = new DeloldCommand(state, messenger);
+        _mkadminCommand = new MkadminCommand(state, _config, messenger);
+        _deladminCommand = new DeladminCommand(state, _config, messenger);
+        _hogCommand = new HogCommand(state, eventEngine, messenger);
+        _chpassCommand = new ChpassCommand(state, passwords, messenger);
+        _chuserCommand = new ChuserCommand(state, messenger);
+        _chclassCommand = new ChclassCommand(state, messenger);
+        _pushCommand = new PushCommand(state, messenger);
+        _pauseCommand = new PauseCommand(state, messenger);
+        _silentCommand = new SilentCommand(state, messenger);
+        _backupCommand = new BackupCommand(state, _config, messenger);
+        _reloaddbCommand = new ReloaddbCommand(state, playerStore, messenger);
+        _dieCommand = new DieCommand(state, bot, playerStore, messenger);
+        _restartCommand = new RestartCommand(state, bot, playerStore, messenger);
+        _jumpCommand = new JumpCommand(state, bot, playerStore, messenger);
+        _clearqCommand = new ClearqCommand(state, bot, messenger);
+        _rehashCommand = new RehashCommand(state, messenger, () => _config.CopyFrom(_configMonitor.CurrentValue));
+        _ircCommand = new IrcCommand(state, bot, messenger);
+        _topicCommand = new TopicCommand(state, _config, bot, messenger);
+        _moveCommand = new MoveCommand(state, messenger);
+        _pitCommand = new PitCommand(state, combatEngine, messenger);
+        _fightCommand = new FightCommand(state, messenger);
+        _teleportCommand = new TeleportCommand(state, messenger);
+
+        // Event handlers
+        _joinHandler = new JoinHandler(state, _config, bot, messenger, channelTracker, netsplitTracker);
+        _quitHandler = new QuitHandler(state, _config, bot, questEngine, penaltyCalc, channelTracker, netsplitTracker);
+        _partHandler = new PartHandler(state, questEngine, penaltyCalc, bot, channelTracker);
+        _kickHandler = new KickHandler(state, questEngine, penaltyCalc, bot, channelTracker);
+        _nickChangeHandler = new NickChangeHandler(state, bot, questEngine, penaltyCalc, channelTracker);
+        _messagePenalty = new MessagePenaltyHandler(state, _config, bot, penaltyCalc, channelTracker);
+        _gameClock = new GameClock(state, _config, bot, messenger, channelTracker, playerStore, eventEngine, combatEngine, movementEngine, questEngine);
 
         // Load item database
         if (File.Exists(_config.ItemDbFile))
-            _state.MapItems = itemStore.Load(clock.Now);
+            state.MapItems = itemStore.Load(clock.Now);
 
         // Snapshot players that were online in the previous session for WHO-based
         // auto-login on reconnect, then clear their online flags.
         netsplitTracker.SnapshotOnlinePlayers(playerRepo);
-
     }
+
+    // --- Player commands ---
 
     /// <summary>Handles the REGISTER command (DM only, no prefix).</summary>
     [OnCommand("register", Prefix = "", DirectOnly = true)]
     public Task OnRegister(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleRegister(ctx, ct);
+        _registerCommand.Execute(ctx, ct);
 
     /// <summary>Handles the LOGIN command (DM only, no prefix).</summary>
     [OnCommand("login", Prefix = "", DirectOnly = true)]
     public Task OnLogin(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleLogin(ctx, ct);
+        _loginCommand.Execute(ctx, ct);
 
     /// <summary>Handles the LOGOUT command (DM only, no prefix).</summary>
     [OnCommand("logout", Prefix = "", DirectOnly = true)]
     public Task OnLogout(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleLogout(ctx, ct);
+        _logoutCommand.Execute(ctx, ct);
 
     /// <summary>Handles the WHOAMI command (DM only, no prefix).</summary>
     [OnCommand("whoami", Prefix = "", DirectOnly = true)]
     public Task OnWhoami(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleWhoami(ctx, ct);
+        _whoamiCommand.Execute(ctx, ct);
 
     /// <summary>Handles the NEWPASS command (DM only, no prefix).</summary>
     [OnCommand("newpass", Prefix = "", DirectOnly = true)]
     public Task OnNewpass(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleNewpass(ctx, ct);
+        _newpassCommand.Execute(ctx, ct);
 
     /// <summary>Handles the ALIGN command (DM only, no prefix).</summary>
     [OnCommand("align", Prefix = "", DirectOnly = true)]
     public Task OnAlign(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleAlign(ctx, ct);
+        _alignCommand.Execute(ctx, ct);
 
     /// <summary>Handles the REMOVEME command (DM only, no prefix).</summary>
     [OnCommand("removeme", Prefix = "", DirectOnly = true)]
     public Task OnRemoveme(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleRemoveme(ctx, ct);
+        _removemeCommand.Execute(ctx, ct);
 
     /// <summary>Handles the QUEST command (DM only, no prefix).</summary>
     [OnCommand("quest", Prefix = "", DirectOnly = true)]
     public Task OnQuest(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleQuest(ctx, ct);
+        _questCommand.Execute(ctx, ct);
 
     /// <summary>Handles the STATUS command (DM only, no prefix).</summary>
     [OnCommand("status", Prefix = "", DirectOnly = true)]
     public Task OnStatus(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleStatus(ctx, ct);
+        _statusCommand.Execute(ctx, ct);
 
     /// <summary>Handles the HELP command (DM only, no prefix).</summary>
     [OnCommand("help", Prefix = "", DirectOnly = true)]
     public Task OnHelp(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleHelp(ctx, ct);
+        _helpCommand.Execute(ctx, ct);
 
     /// <summary>Handles the INFO command (DM only, no prefix).</summary>
     [OnCommand("info", Prefix = "", DirectOnly = true)]
     public Task OnInfo(CommandContext ctx, CancellationToken ct) =>
-        _playerCommands.HandleInfo(ctx, ct);
+        _infoCommand.Execute(ctx, ct);
 
     // --- Admin commands ---
 
     /// <summary>Handles the DEL command (admin, DM only).</summary>
     [OnCommand("del", Prefix = "", DirectOnly = true)]
     public Task OnDel(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleDel(ctx, ct);
+        _delCommand.Execute(ctx, ct);
 
     /// <summary>Handles the DELOLD command (admin, DM only).</summary>
     [OnCommand("delold", Prefix = "", DirectOnly = true)]
     public Task OnDelold(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleDelold(ctx, ct);
+        _deloldCommand.Execute(ctx, ct);
 
     /// <summary>Handles the MKADMIN command (admin, DM only).</summary>
     [OnCommand("mkadmin", Prefix = "", DirectOnly = true)]
     public Task OnMkadmin(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleMkadmin(ctx, ct);
+        _mkadminCommand.Execute(ctx, ct);
 
     /// <summary>Handles the DELADMIN command (admin, DM only).</summary>
     [OnCommand("deladmin", Prefix = "", DirectOnly = true)]
     public Task OnDeladmin(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleDeladmin(ctx, ct);
+        _deladminCommand.Execute(ctx, ct);
 
     /// <summary>Handles the HOG command (admin, DM only).</summary>
     [OnCommand("hog", Prefix = "", DirectOnly = true)]
     public Task OnHog(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleHog(ctx, ct);
+        _hogCommand.Execute(ctx, ct);
 
     /// <summary>Handles the CHPASS command (admin, DM only).</summary>
     [OnCommand("chpass", Prefix = "", DirectOnly = true)]
     public Task OnChpass(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleChpass(ctx, ct);
+        _chpassCommand.Execute(ctx, ct);
 
     /// <summary>Handles the CHUSER command (admin, DM only).</summary>
     [OnCommand("chuser", Prefix = "", DirectOnly = true)]
     public Task OnChuser(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleChuser(ctx, ct);
+        _chuserCommand.Execute(ctx, ct);
 
     /// <summary>Handles the CHCLASS command (admin, DM only).</summary>
     [OnCommand("chclass", Prefix = "", DirectOnly = true)]
     public Task OnChclass(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleChclass(ctx, ct);
+        _chclassCommand.Execute(ctx, ct);
 
     /// <summary>Handles the PUSH command (admin, DM only).</summary>
     [OnCommand("push", Prefix = "", DirectOnly = true)]
     public Task OnPush(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandlePush(ctx, ct);
+        _pushCommand.Execute(ctx, ct);
 
     /// <summary>Handles the PAUSE command (admin, DM only).</summary>
     [OnCommand("pause", Prefix = "", DirectOnly = true)]
     public Task OnPause(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandlePause(ctx, ct);
+        _pauseCommand.Execute(ctx, ct);
 
     /// <summary>Handles the SILENT command (admin, DM only).</summary>
     [OnCommand("silent", Prefix = "", DirectOnly = true)]
     public Task OnSilent(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleSilent(ctx, ct);
+        _silentCommand.Execute(ctx, ct);
 
     /// <summary>Handles the BACKUP command (admin, DM only).</summary>
     [OnCommand("backup", Prefix = "", DirectOnly = true)]
     public Task OnBackup(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleBackup(ctx, ct);
+        _backupCommand.Execute(ctx, ct);
 
     /// <summary>Handles the RELOADDB command (admin, DM only).</summary>
     [OnCommand("reloaddb", Prefix = "", DirectOnly = true)]
     public Task OnReloaddb(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleReloaddb(ctx, ct);
+        _reloaddbCommand.Execute(ctx, ct);
 
     /// <summary>Handles the DIE command (admin, DM only).</summary>
     [OnCommand("die", Prefix = "", DirectOnly = true)]
     public Task OnDie(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleDie(ctx, ct);
+        _dieCommand.Execute(ctx, ct);
 
     /// <summary>Handles the RESTART command (admin, DM only).</summary>
     [OnCommand("restart", Prefix = "", DirectOnly = true)]
     public Task OnRestart(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleRestart(ctx, ct);
+        _restartCommand.Execute(ctx, ct);
 
     /// <summary>Handles the JUMP command (admin, DM only).</summary>
     [OnCommand("jump", Prefix = "", DirectOnly = true)]
     public Task OnJump(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleJump(ctx, ct);
+        _jumpCommand.Execute(ctx, ct);
 
     /// <summary>Handles the CLEARQ command (admin, DM only).</summary>
     [OnCommand("clearq", Prefix = "", DirectOnly = true)]
     public Task OnClearq(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleClearq(ctx, ct);
+        _clearqCommand.Execute(ctx, ct);
 
     /// <summary>Handles the REHASH command (admin, DM only).</summary>
     [OnCommand("rehash", Prefix = "", DirectOnly = true)]
     public Task OnRehash(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleRehash(ctx, ct);
+        _rehashCommand.Execute(ctx, ct);
 
     /// <summary>Handles the IRC command (admin, DM only).</summary>
     [OnCommand("irc", Prefix = "", DirectOnly = true)]
     public Task OnIrc(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleIrc(ctx, ct);
+        _ircCommand.Execute(ctx, ct);
 
     /// <summary>Handles the TOPIC command (admin, DM only).</summary>
     [OnCommand("topic", Prefix = "", DirectOnly = true)]
     public Task OnTopic(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleTopic(ctx, ct);
+        _topicCommand.Execute(ctx, ct);
 
     /// <summary>Handles the MOVE command (admin, DM only).</summary>
     [OnCommand("move", Prefix = "", DirectOnly = true)]
     public Task OnMove(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleMove(ctx, ct);
+        _moveCommand.Execute(ctx, ct);
 
     /// <summary>Handles the PIT command (admin, DM only).</summary>
     [OnCommand("pit", Prefix = "", DirectOnly = true)]
     public Task OnPit(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandlePit(ctx, ct);
+        _pitCommand.Execute(ctx, ct);
 
     /// <summary>Handles the FIGHT command (stub, DM only).</summary>
     [OnCommand("fight", Prefix = "", DirectOnly = true)]
     public Task OnFight(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleFight(ctx, ct);
+        _fightCommand.Execute(ctx, ct);
 
     /// <summary>Handles the TELEPORT command (stub, DM only).</summary>
     [OnCommand("teleport", Prefix = "", DirectOnly = true)]
     public Task OnTeleport(CommandContext ctx, CancellationToken ct) =>
-        _adminCommands.HandleTeleport(ctx, ct);
+        _teleportCommand.Execute(ctx, ct);
 
     // --- Channel events ---
 
     /// <summary>Handles a user joining the game channel.</summary>
     [OnEvent]
     public Task OnUserJoined(UserJoinedEvent evt, CancellationToken ct) =>
-        _channelEvents.HandleJoin(evt, ct);
+        _joinHandler.Handle(evt, ct);
 
     /// <summary>Handles a user quitting IRC.</summary>
     [OnEvent]
     public Task OnUserQuit(UserQuitEvent evt, CancellationToken ct) =>
-        _channelEvents.HandleQuit(evt, ct);
+        _quitHandler.Handle(evt, ct);
 
     /// <summary>Handles a user parting the game channel.</summary>
     [OnEvent]
     public Task OnUserParted(UserPartedEvent evt, CancellationToken ct) =>
-        _channelEvents.HandlePart(evt, ct);
+        _partHandler.Handle(evt, ct);
 
     /// <summary>Handles a nick change.</summary>
     [OnEvent]
     public Task OnNickChanged(NickChangedEvent evt, CancellationToken ct) =>
-        _channelEvents.HandleNickChange(evt, ct);
+        _nickChangeHandler.Handle(evt, ct);
 
     /// <summary>Handles a user being kicked from the channel.</summary>
     [OnEvent]
     public Task OnUserKicked(UserKickedEvent evt, CancellationToken ct) =>
-        _channelEvents.HandleKick(evt, ct);
+        _kickHandler.Handle(evt, ct);
 
     // --- Message penalty ---
 
@@ -311,7 +398,7 @@ public class IdleRpgPlugin : MarvPlugin
     [OnInterval(Seconds = 3)]
     public async Task OnGameTick(CancellationToken ct)
     {
-        _channelEvents.CheckSplits();
+        _quitHandler.CheckSplits();
         await _gameClock.Tick(ct);
     }
 }

@@ -1,0 +1,84 @@
+using Marv.Core.Events;
+using Marv.Core.Platform;
+using Marv.Plugins.IdleRpg.Engine;
+using Marv.Plugins.IdleRpg.Services;
+
+namespace Marv.Plugins.IdleRpg.Events;
+
+/// <summary>Handles a user quitting IRC.</summary>
+public sealed class QuitHandler
+{
+    private readonly GameState _state;
+    private readonly IdleRpgConfig _config;
+    private readonly IBot _bot;
+    private readonly QuestEngine _questEngine;
+    private readonly PenaltyCalculator _penaltyCalc;
+    private readonly ChannelTracker _channelTracker;
+    private readonly NetsplitTracker _netsplitTracker;
+
+    /// <summary>Creates a new instance.</summary>
+    public QuitHandler(GameState state, IdleRpgConfig config, IBot bot, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker, NetsplitTracker netsplitTracker)
+    {
+        _state = state;
+        _config = config;
+        _bot = bot;
+        _questEngine = questEngine;
+        _penaltyCalc = penaltyCalc;
+        _channelTracker = channelTracker;
+        _netsplitTracker = netsplitTracker;
+    }
+
+    /// <summary>Handles a user quitting IRC.</summary>
+    public async Task Handle(UserQuitEvent evt, CancellationToken ct)
+    {
+        var nick = evt.User.Nick;
+        var player = _state.Players.FindByNick(nick);
+
+        if (nick == _state.PrimNick && _bot.Self.Nick != _state.PrimNick)
+        {
+            await _bot.ChangeNickAsync(_state.PrimNick, ct);
+        }
+
+        if (_config.DetectSplits && player is not null)
+        {
+            var quitMsg = evt.Reason ?? "";
+            if (NetsplitTracker.IsNetsplitQuit(quitMsg))
+            {
+                _netsplitTracker.RecordSplit(evt.User.Hostmask, _state.Clock.Now, player.Name);
+                _channelTracker.TrackLeave(nick);
+                return;
+            }
+        }
+
+        if (player is not null)
+        {
+            await _questEngine.QuestPenCheck(player.Name, ct);
+            var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
+            player.PenQuit += pen;
+            player.Next += pen;
+            _state.Players.SetOffline(player.Name);
+        }
+
+        _channelTracker.TrackLeave(nick);
+    }
+
+    /// <summary>Removes expired split entries and applies quit penalties.</summary>
+    public void CheckSplits()
+    {
+        if (!_config.DetectSplits) return;
+
+        var expired = _netsplitTracker.GetExpiredSplits(_state.Clock.Now, _config.SplitWait);
+
+        foreach (var (hostmask, account) in expired)
+        {
+            if (_state.Players[account] is { } player)
+            {
+                var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
+                player.PenQuit += pen;
+                player.Next += pen;
+                _state.Players.SetOffline(account);
+            }
+            _netsplitTracker.RemoveSplit(hostmask);
+        }
+    }
+}

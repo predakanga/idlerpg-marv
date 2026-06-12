@@ -60,9 +60,9 @@ See also [architecture.md](../architecture.md) for the current architecture.
 | [CS-27](CS-27_split_event_engine.md) | Split `EventEngine` | Medium | **Done** | CS-20 |
 | [CS-28](CS-28_dedup_movement_engine.md) | Deduplicate `MovementEngine` | Low | **Done** | CS-26 |
 | [CS-29](CS-29_quest_state_enum.md) | Add `QuestState` enum | Low | **Done** | None |
-| [CS-30](CS-30_split_player_commands.md) | Split `PlayerCommandHandlers` | Medium | Open | CS-20, CS-21, CS-23 |
-| [CS-31](CS-31_split_admin_commands.md) | Split `AdminCommandHandlers` | Medium | Open | CS-20, CS-21, CS-23, CS-24 |
-| [CS-32](CS-32_split_channel_event_handlers.md) | Split `ChannelEventHandlers` | Low | Open | CS-22 |
+| [CS-30](CS-30_split_player_commands.md) | Split `PlayerCommandHandlers` | Medium | **Done** | CS-20, CS-21, CS-23 |
+| [CS-31](CS-31_split_admin_commands.md) | Split `AdminCommandHandlers` | Medium | **Done** | CS-20, CS-21, CS-23, CS-24 |
+| [CS-32](CS-32_split_channel_event_handlers.md) | Split `ChannelEventHandlers` | Low | **Done** | CS-22 |
 | [CS-33](CS-33_plugin_command_registry.md) | Plugin command registry | Low | Open | CS-30, CS-31, CS-32 |
 | [CS-34](CS-34_dissolve_gamestate.md) | Dissolve `GameState` | Medium | Open | CS-19, CS-20, CS-22, CS-23, CS-25 |
 
