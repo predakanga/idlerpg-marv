@@ -10,8 +10,8 @@ namespace Marv.Plugins.IdleRpg;
 /// </summary>
 public sealed class GameState
 {
-    /// <summary>All registered players, keyed by character name.</summary>
-    public Dictionary<string, Player> Players { get; set; } = [];
+    /// <summary>All registered players.</summary>
+    public required PlayerRepository Players { get; init; }
 
     /// <summary>Items lying on the map, keyed by "x:y" coordinate string.</summary>
     public Dictionary<string, List<MapItem>> MapItems { get; set; } = [];
@@ -58,28 +58,5 @@ public sealed class GameState
     /// <summary>The game clock for time operations.</summary>
     public required IGameClock Clock { get; init; }
 
-    /// <summary>
-    /// Finds the character name of the player logged in with the given IRC nick.
-    /// Returns null if no online player uses that nick.
-    /// </summary>
-    public string? FindUser(string nick)
-    {
-        foreach (var (name, player) in Players)
-        {
-            if (player.Online && string.Equals(player.Nick, nick, StringComparison.OrdinalIgnoreCase))
-                return name;
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// Returns true if the given character name has admin access.
-    /// </summary>
-    public bool HasAccess(string? username)
-    {
-        if (username is null || !Players.TryGetValue(username, out var player))
-            return false;
-        return player.IsAdmin;
-    }
 
 }

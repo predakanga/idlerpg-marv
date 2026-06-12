@@ -26,6 +26,7 @@ public class EventEngineTests
         _state = new GameState
         {
             Clock = new TestGameClock(),
+            Players = new PlayerRepository(),
             LevelCalc = levelCalc,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
@@ -38,24 +39,24 @@ public class EventEngineTests
     [Fact]
     public async Task Hog_ModifiesPlayerTtl()
     {
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 10, Next = 10000
-        };
+        });
 
-        var originalNext = _state.Players["Hero"].Next;
+        var originalNext = _state.Players["Hero"]!.Next;
         await _engine.HandOfGod(CancellationToken.None);
 
         // TTL should have changed (either increased or decreased)
-        Assert.NotEqual(originalNext, _state.Players["Hero"].Next);
+        Assert.NotEqual(originalNext, _state.Players["Hero"]!.Next);
         await _bot.Received().SendMessageAsync("#test", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Hog_NoOnlinePlayers_DoesNothing()
     {
-        _state.Players["Offline"] = new Player { Name = "Offline", Online = false };
+        _state.Players.Add(new Player { Name = "Offline", Online = false });
         await _engine.HandOfGod(CancellationToken.None);
         await _bot.DidNotReceive().SendMessageAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -63,35 +64,35 @@ public class EventEngineTests
     [Fact]
     public async Task Goodness_TwoGoodPlayers_ReducesTtl()
     {
-        _state.Players["Good1"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Good1", Nick = "G1", Online = true,
             Alignment = Alignment.Good, Next = 10000
-        };
-        _state.Players["Good2"] = new Player
+        });
+        _state.Players.Add(new Player
         {
             Name = "Good2", Nick = "G2", Online = true,
             Alignment = Alignment.Good, Next = 8000
-        };
+        });
 
         await _engine.Goodness(CancellationToken.None);
 
-        Assert.True(_state.Players["Good1"].Next < 10000);
-        Assert.True(_state.Players["Good2"].Next < 8000);
+        Assert.True(_state.Players["Good1"]!.Next < 10000);
+        Assert.True(_state.Players["Good2"]!.Next < 8000);
     }
 
     [Fact]
     public async Task Goodness_OnlyOneGoodPlayer_DoesNothing()
     {
-        _state.Players["Good1"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Good1", Nick = "G1", Online = true,
             Alignment = Alignment.Good, Next = 10000
-        };
+        });
 
         await _engine.Goodness(CancellationToken.None);
 
-        Assert.Equal(10000, _state.Players["Good1"].Next);
+        Assert.Equal(10000, _state.Players["Good1"]!.Next);
     }
 
     [Fact]
@@ -113,17 +114,17 @@ public class EventEngineTests
             }
         }
 
-        _state.Players["Evil1"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Evil1", Nick = "E1", Online = true,
             Alignment = Alignment.Evil, Next = 10000
-        };
+        });
 
         // Run multiple times to ensure at least one punishment path is hit
-        var originalNext = _state.Players["Evil1"].Next;
+        var originalNext = _state.Players["Evil1"]!.Next;
         for (var i = 0; i < 50; i++)
         {
-            _state.Players["Evil1"].Next = 10000;
+            _state.Players["Evil1"]!.Next = 10000;
             await _engine.Evilness(CancellationToken.None);
         }
 
@@ -146,31 +147,31 @@ public class EventEngineTests
     {
         for (var i = 0; i < 8; i++)
         {
-            _state.Players[$"P{i}"] = new Player
+            _state.Players.Add(new Player
             {
                 Name = $"P{i}", Nick = $"N{i}", Online = true,
                 Level = 10, Next = 10000,
                 X = i < 4 ? 100 : 400,
                 Y = i % 2 == 0 ? 100 : 400,
-            };
-            _state.Players[$"P{i}"].Items[ItemSlot.Weapon] = new ItemLevel(50);
+            });
+            _state.Players[$"P{i}"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
         }
 
         await _engine.War(CancellationToken.None);
 
         // At least some players should have modified TTLs
-        var anyChanged = _state.Players.Values.Any(p => p.Next != 10000);
+        var anyChanged = _state.Players.All.Any(p => p.Next != 10000);
         Assert.True(anyChanged);
     }
 
     [Fact]
     public async Task FindItem_LowLevelPlayer_FindsItem()
     {
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000
-        };
+        });
 
         await _engine.FindItem("Hero", CancellationToken.None);
 
@@ -182,7 +183,7 @@ public class EventEngineTests
     public void DropItem_AddsToMapItems()
     {
         var player = new Player { Name = "Test", X = 10, Y = 20 };
-        _state.Players["Test"] = player;
+        _state.Players.Add(player);
 
         _engine.DropItem(player, ItemSlot.Weapon, new ItemLevel(15));
 
@@ -195,7 +196,7 @@ public class EventEngineTests
     public void DropItem_ZeroLevel_DoesNotDrop()
     {
         var player = new Player { Name = "Test", X = 10, Y = 20 };
-        _state.Players["Test"] = player;
+        _state.Players.Add(player);
 
         _engine.DropItem(player, ItemSlot.Weapon, new ItemLevel(0));
 

@@ -66,11 +66,10 @@ public sealed class ChannelEventHandlers
             if (splitInfo is not null)
             {
                 _netsplitTracker.RemoveSplit(hostmask);
-                if (_state.Players.TryGetValue(splitInfo.Value.Account, out var player))
+                if (_state.Players[splitInfo.Value.Account] is not null)
                 {
-                    player.Online = true;
-                    player.Nick = nick;
-                    player.LastLogin = _state.Clock.Now;
+                    _state.Players.SetOnline(splitInfo.Value.Account, nick, hostmask);
+                    _state.Players[splitInfo.Value.Account]!.LastLogin = _state.Clock.Now;
                     if (_config.VoiceOnLogin)
                         await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
                 }
@@ -82,17 +81,16 @@ public sealed class ChannelEventHandlers
         if (_config.AutoLogin)
         {
             var hostmask = evt.User.Hostmask;
-            foreach (var (name, player) in _state.Players)
+            foreach (var player in _state.Players.All)
             {
                 if (player.UserHost == hostmask && !player.Online)
                 {
-                    player.Online = true;
-                    player.Nick = nick;
+                    _state.Players.SetOnline(player.Name, nick, hostmask);
                     player.LastLogin = _state.Clock.Now;
                     if (_config.VoiceOnLogin)
                         await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
 
-                    await _messenger.SendToChannel($"{name}, the level {player.Level} {player.Class}, is now online from nickname {nick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
+                    await _messenger.SendToChannel($"{player.Name}, the level {player.Level} {player.Class}, is now online from nickname {nick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
                     await _bot.SendNoticeAsync(nick, $"Logon successful. Next level in {DurationFormatter.Format(player.Next)}.", ct);
                     break;
                 }
@@ -104,7 +102,7 @@ public sealed class ChannelEventHandlers
     public async Task HandleQuit(UserQuitEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
         // Check if our primary nick became available
         if (nick == _state.PrimNick && _bot.Self.Nick != _state.PrimNick)
@@ -113,25 +111,24 @@ public sealed class ChannelEventHandlers
         }
 
         // Netsplit detection: quit message matches "server.name server.name"
-        if (_config.DetectSplits && username is not null)
+        if (_config.DetectSplits && player is not null)
         {
             var quitMsg = evt.Reason ?? "";
             if (NetsplitTracker.IsNetsplitQuit(quitMsg))
             {
-                _netsplitTracker.RecordSplit(evt.User.Hostmask, _state.Clock.Now, username);
+                _netsplitTracker.RecordSplit(evt.User.Hostmask, _state.Clock.Now, player.Name);
                 _channelTracker.TrackLeave(nick);
                 return;
             }
         }
 
-        if (username is not null)
+        if (player is not null)
         {
-            await _questEngine.QuestPenCheck(username, ct);
-            var player = _state.Players[username];
+            await _questEngine.QuestPenCheck(player.Name, ct);
             var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
             player.PenQuit += pen;
             player.Next += pen;
-            player.Online = false;
+            _state.Players.SetOffline(player.Name);
         }
 
         _channelTracker.TrackLeave(nick);
@@ -141,16 +138,15 @@ public sealed class ChannelEventHandlers
     public async Task HandlePart(UserPartedEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
-        if (username is not null)
+        if (player is not null)
         {
-            await _questEngine.QuestPenCheck(username, ct);
-            var player = _state.Players[username];
+            await _questEngine.QuestPenCheck(player.Name, ct);
             var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Part, player.Level);
             player.PenPart += pen;
             player.Next += pen;
-            player.Online = false;
+            _state.Players.SetOffline(player.Name);
             await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for parting.", ct);
         }
 
@@ -162,7 +158,7 @@ public sealed class ChannelEventHandlers
     {
         var oldNick = evt.OldNick;
         var newNick = evt.User.Nick;
-        var username = _state.FindUser(oldNick);
+        var player = _state.Players.FindByNick(oldNick);
 
         if (oldNick == _bot.Self.Nick)
             return;
@@ -173,15 +169,14 @@ public sealed class ChannelEventHandlers
             await _bot.ChangeNickAsync(_state.PrimNick, ct);
         }
 
-        if (username is not null)
+        if (player is not null)
         {
-            await _questEngine.QuestPenCheck(username, ct);
-            var player = _state.Players[username];
+            await _questEngine.QuestPenCheck(player.Name, ct);
             var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Nick, player.Level);
             player.PenNick += pen;
             player.Next += pen;
-            player.Nick = newNick;
-            player.UserHost = player.UserHost.Replace(oldNick, newNick);
+            var newUserHost = player.UserHost.Replace(oldNick, newNick);
+            _state.Players.UpdateNick(player.Name, newNick, newUserHost);
             await _bot.SendNoticeAsync(newNick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for nick change.", ct);
         }
 
@@ -192,19 +187,15 @@ public sealed class ChannelEventHandlers
     public async Task HandleKick(UserKickedEvent evt, CancellationToken ct)
     {
         var nick = evt.Kicked.Nick;
-        var username = _state.Players.Values
-            .Where(p => p.Online && string.Equals(p.Nick, nick, StringComparison.OrdinalIgnoreCase))
-            .Select(p => p.Name)
-            .FirstOrDefault();
+        var player = _state.Players.FindByNick(nick);
 
-        if (username is not null)
+        if (player is not null)
         {
-            await _questEngine.QuestPenCheck(username, ct);
-            var player = _state.Players[username];
+            await _questEngine.QuestPenCheck(player.Name, ct);
             var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Kick, player.Level);
             player.PenKick += pen;
             player.Next += pen;
-            player.Online = false;
+            _state.Players.SetOffline(player.Name);
             await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for being kicked.", ct);
         }
 
@@ -237,12 +228,10 @@ public sealed class ChannelEventHandlers
             if (charName is null)
                 continue;
 
-            if (!_state.Players.TryGetValue(charName, out var player))
+            if (_state.Players[charName] is not { } player)
                 continue;
 
-            player.Online = true;
-            player.Nick = whoNick;
-            player.UserHost = $"{whoNick}!{userHost}";
+            _state.Players.SetOnline(charName, whoNick, $"{whoNick}!{userHost}");
             player.LastLogin = _state.Clock.Now;
             loggedIn.Add(whoNick);
 
@@ -279,12 +268,12 @@ public sealed class ChannelEventHandlers
 
         foreach (var (hostmask, account) in expired)
         {
-            if (_state.Players.TryGetValue(account, out var player))
+            if (_state.Players[account] is { } player)
             {
                 var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
                 player.PenQuit += pen;
                 player.Next += pen;
-                player.Online = false;
+                _state.Players.SetOffline(account);
             }
             _netsplitTracker.RemoveSplit(hostmask);
         }

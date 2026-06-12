@@ -49,36 +49,32 @@ public class NetsplitTrackerTests
     [Fact]
     public void SnapshotOnlinePlayers_BuildsPrevOnlineAndMarksOffline()
     {
-        var players = new Dictionary<string, Player>
+        var players = new PlayerRepository();
+        players.Add(new Player
         {
-            ["Hero"] = new Player
-            {
-                Name = "Hero", Nick = "HeroNick", Online = true,
-                UserHost = "HeroNick!user@hero.host",
-            },
-            ["Offline"] = new Player
-            {
-                Name = "Offline", Nick = "", Online = false,
-                UserHost = "old!user@old.host",
-            },
-        };
+            Name = "Hero", Nick = "HeroNick", Online = true,
+            UserHost = "HeroNick!user@hero.host",
+        });
+        players.Add(new Player
+        {
+            Name = "Offline", Nick = "", Online = false,
+            UserHost = "old!user@old.host",
+        });
 
         _tracker.SnapshotOnlinePlayers(players);
 
         Assert.True(_tracker.HasPrevOnline);
         Assert.Equal("Hero", _tracker.TryMatchPrevOnline("user@hero.host"));
         Assert.Null(_tracker.TryMatchPrevOnline("user@old.host"));
-        Assert.False(players["Hero"].Online);
-        Assert.Equal("", players["Hero"].Nick);
+        Assert.False(players["Hero"]!.Online);
+        Assert.Equal("", players["Hero"]!.Nick);
     }
 
     [Fact]
     public void ClearPrevOnline_ClearsEntries()
     {
-        var players = new Dictionary<string, Player>
-        {
-            ["Hero"] = new Player { Name = "Hero", Nick = "H", Online = true, UserHost = "H!u@h" },
-        };
+        var players = new PlayerRepository();
+        players.Add(new Player { Name = "Hero", Nick = "H", Online = true, UserHost = "H!u@h" });
         _tracker.SnapshotOnlinePlayers(players);
 
         _tracker.ClearPrevOnline();

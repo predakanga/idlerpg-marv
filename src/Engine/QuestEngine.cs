@@ -34,11 +34,9 @@ public sealed class QuestEngine
     public async Task TryStartQuest(CancellationToken ct)
     {
         var now = _state.Clock.Now;
-        var eligible = _state.Players
-            .Where(kv => kv.Value.Online &&
-                         kv.Value.Level > 39 &&
-                         now - kv.Value.LastLogin > 36000)
-            .Select(kv => kv.Key)
+        var eligible = _state.Players.OnlinePlayers
+            .Where(p => p.Level > 39 && now - p.LastLogin > 36000)
+            .Select(p => p.Name)
             .ToList();
 
         if (eligible.Count < 4)
@@ -95,7 +93,7 @@ public sealed class QuestEngine
 
         foreach (var q in quest.Questers)
         {
-            if (_state.Players.TryGetValue(q, out var player))
+            if (_state.Players[q] is { } player)
                 player.Next = (long)(player.Next * 0.75);
         }
 
@@ -114,9 +112,8 @@ public sealed class QuestEngine
 
         await _messenger.LogAndSendToChannel($"{username}'s prudence and self-regard has brought the wrath of the gods upon the realm. All your great wickedness makes you as it were heavy with lead, and to tend downwards with great weight and pressure towards hell. Therefore have you drawn yourselves 15 steps closer to that gaping maw.", ct);
 
-        foreach (var (_, player) in _state.Players)
+        foreach (var player in _state.Players.OnlinePlayers)
         {
-            if (!player.Online) continue;
             var gain = 15 * _state.LevelCalc.PenaltyTtl(player.Level) / _config.RpBase;
             player.PenQuest += gain;
             player.Next += gain;
@@ -155,7 +152,7 @@ public sealed class QuestEngine
             for (var i = 0; i < 4; i++)
             {
                 var name = quest.Questers[i];
-                if (_state.Players.TryGetValue(name, out var p))
+                if (_state.Players[name] is { } p)
                     writer.WriteLine($"P{i + 1} {name} {p.X} {p.Y}");
                 else
                     writer.WriteLine($"P{i + 1} {name} 0 0");

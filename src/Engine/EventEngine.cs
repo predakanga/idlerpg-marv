@@ -33,7 +33,7 @@ public sealed class EventEngine
     /// <summary>Hand of God: random player gains or loses 5-75% of TTL.</summary>
     public async Task HandOfGod(CancellationToken ct)
     {
-        var online = _state.Players.Values.Where(p => p.Online).ToList();
+        var online = _state.Players.OnlinePlayers.ToList();
         if (online.Count == 0) return;
 
         var player = online[_state.Rng.Next(online.Count)];
@@ -57,7 +57,7 @@ public sealed class EventEngine
     /// <summary>Calamity: random bad event (90% text, 10% item degradation).</summary>
     public async Task Calamity(CancellationToken ct)
     {
-        var online = _state.Players.Values.Where(p => p.Online).ToList();
+        var online = _state.Players.OnlinePlayers.ToList();
         if (online.Count == 0) return;
 
         var player = online[_state.Rng.Next(online.Count)];
@@ -103,7 +103,7 @@ public sealed class EventEngine
     /// <summary>Godsend: random good event (90% text, 10% item boost).</summary>
     public async Task Godsend(CancellationToken ct)
     {
-        var online = _state.Players.Values.Where(p => p.Online).ToList();
+        var online = _state.Players.OnlinePlayers.ToList();
         if (online.Count == 0) return;
 
         var player = online[_state.Rng.Next(online.Count)];
@@ -149,8 +149,8 @@ public sealed class EventEngine
     /// <summary>Goodness: two good-aligned players pray, 5-12% TTL reduction.</summary>
     public async Task Goodness(CancellationToken ct)
     {
-        var good = _state.Players.Values
-            .Where(p => p.Online && p.Alignment == Alignment.Good)
+        var good = _state.Players.OnlinePlayers
+            .Where(p => p.Alignment == Alignment.Good)
             .ToList();
         if (good.Count < 2) return;
 
@@ -170,8 +170,8 @@ public sealed class EventEngine
     /// <summary>Evilness: evil player steals item (50%) or gets punished (50%).</summary>
     public async Task Evilness(CancellationToken ct)
     {
-        var evil = _state.Players.Values
-            .Where(p => p.Online && p.Alignment == Alignment.Evil)
+        var evil = _state.Players.OnlinePlayers
+            .Where(p => p.Alignment == Alignment.Evil)
             .ToList();
         if (evil.Count == 0) return;
 
@@ -179,8 +179,8 @@ public sealed class EventEngine
 
         if (_state.Rng.Next(2) < 1)
         {
-            var goodPlayers = _state.Players.Values
-                .Where(p => p.Online && p.Alignment == Alignment.Good)
+            var goodPlayers = _state.Players.OnlinePlayers
+                .Where(p => p.Alignment == Alignment.Good)
                 .ToList();
             if (goodPlayers.Count == 0) return;
 
@@ -213,7 +213,7 @@ public sealed class EventEngine
     /// <summary>War: four quadrants battle by item sum.</summary>
     public async Task War(CancellationToken ct)
     {
-        var online = _state.Players.Values.Where(p => p.Online).ToList();
+        var online = _state.Players.OnlinePlayers.ToList();
         var quadrantName = new[] { "Northeast", "Southeast", "Southwest", "Northwest" };
         var quadrant = new Dictionary<string, int>();
         var sum = new long[5];
@@ -288,7 +288,7 @@ public sealed class EventEngine
     /// <summary>Find an item for a player (called on level-up).</summary>
     public async Task FindItem(string username, CancellationToken ct)
     {
-        var player = _state.Players[username];
+        var player = _state.Players[username]!;
         var slot = ItemCalculator.RandomSlot(_state.Rng);
         var typeName = slot.DisplayName();
         var level = 1;

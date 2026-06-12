@@ -33,7 +33,7 @@ public sealed class MovementEngine
     {
         if (_state.LastTime <= 1) return;
 
-        var onlineCount = _state.Players.Values.Count(p => p.Online);
+        var onlineCount = _state.Players.OnlineCount;
         if (onlineCount == 0) return;
 
         for (var i = 0; i < _config.SelfClock; i++)
@@ -47,7 +47,7 @@ public sealed class MovementEngine
             else
             {
                 await MoveAndProcess(
-                    _state.Players.Where(kv => kv.Value.Online).Select(kv => (kv.Key, kv.Value)),
+                    _state.Players.OnlinePlayers.Select(p => (p.Name, p)),
                     positions, onlineCount, ct);
             }
         }
@@ -106,7 +106,7 @@ public sealed class MovementEngine
         var target = quest.State == QuestState.MovementStage1 ? quest.P1 : quest.P2;
         foreach (var q in quest.Questers)
         {
-            if (!_state.Players.TryGetValue(q, out var qp)) continue;
+            if (_state.Players[q] is not { } qp) continue;
             if (qp.X != target[0] || qp.Y != target[1])
             {
                 allReached = false;
@@ -126,7 +126,7 @@ public sealed class MovementEngine
 
             foreach (var q in qNames)
             {
-                if (_state.Players.TryGetValue(q, out var qp))
+                if (_state.Players[q] is { } qp)
                     qp.Next = (long)(qp.Next * 0.75);
             }
 
@@ -135,13 +135,13 @@ public sealed class MovementEngine
         }
 
         await MoveAndProcess(
-            _state.Players.Where(kv => kv.Value.Online && !questers.Contains(kv.Key)).Select(kv => (kv.Key, kv.Value)),
+            _state.Players.OnlinePlayers.Where(p => !questers.Contains(p.Name)).Select(p => (p.Name, p)),
             positions, onlineCount, ct);
 
         target = quest.State == QuestState.MovementStage1 ? quest.P1 : quest.P2;
         foreach (var q in quest.Questers)
         {
-            if (!_state.Players.TryGetValue(q, out var qp)) continue;
+            if (_state.Players[q] is not { } qp) continue;
 
             if (_state.Rng.Next(100) < 1)
             {
@@ -176,10 +176,8 @@ public sealed class MovementEngine
 
     private async Task CheckAdminBow(string player, string other, CancellationToken ct)
     {
-        if (_state.Players.TryGetValue(other, out var otherP) &&
-            otherP.IsAdmin &&
-            _state.Players.TryGetValue(player, out var playerP) &&
-            !playerP.IsAdmin &&
+        if (_state.Players[other] is { IsAdmin: true } &&
+            _state.Players[player] is { IsAdmin: false } &&
             _state.Rng.Next(100) < 1)
         {
             await _messenger.SendToChannel($"{player} encounters {other} and bows humbly.", ct);

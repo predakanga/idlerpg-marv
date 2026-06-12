@@ -27,6 +27,7 @@ public class MovementEngineTests
         _state = new GameState
         {
             Clock = new TestGameClock(),
+            Players = new PlayerRepository(),
             LevelCalc = levelCalc,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
@@ -42,69 +43,69 @@ public class MovementEngineTests
     [Fact]
     public async Task MovePlayers_MovesOnlinePlayers()
     {
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "NH", Online = true,
             Level = 5, Next = 5000, X = 250, Y = 250
-        };
+        });
 
-        var origX = _state.Players["Hero"].X;
-        var origY = _state.Players["Hero"].Y;
+        var origX = _state.Players["Hero"]!.X;
+        var origY = _state.Players["Hero"]!.Y;
 
         // Run enough times that at least one move happens
         for (var i = 0; i < 100; i++)
             await _engine.MovePlayers(CancellationToken.None);
 
-        var moved = _state.Players["Hero"].X != origX || _state.Players["Hero"].Y != origY;
+        var moved = _state.Players["Hero"]!.X != origX || _state.Players["Hero"]!.Y != origY;
         Assert.True(moved);
     }
 
     [Fact]
     public async Task MovePlayers_DoesNotMoveOfflinePlayers()
     {
-        _state.Players["Offline"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Offline", Nick = "NO", Online = false,
             X = 100, Y = 100
-        };
+        });
 
         await _engine.MovePlayers(CancellationToken.None);
 
-        Assert.Equal(100, _state.Players["Offline"].X);
-        Assert.Equal(100, _state.Players["Offline"].Y);
+        Assert.Equal(100, _state.Players["Offline"]!.X);
+        Assert.Equal(100, _state.Players["Offline"]!.Y);
     }
 
     [Fact]
     public async Task MovePlayers_WrapsAroundMapEdges()
     {
-        _state.Players["Edge"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Edge", Nick = "NE", Online = true,
             X = _config.MapX, Y = _config.MapY
-        };
+        });
 
         // Run many times to hit edge wrapping
         for (var i = 0; i < 1000; i++)
             await _engine.MovePlayers(CancellationToken.None);
 
         // Player should still be within map bounds
-        Assert.InRange(_state.Players["Edge"].X, 0, _config.MapX);
-        Assert.InRange(_state.Players["Edge"].Y, 0, _config.MapY);
+        Assert.InRange(_state.Players["Edge"]!.X, 0, _config.MapX);
+        Assert.InRange(_state.Players["Edge"]!.Y, 0, _config.MapY);
     }
 
     [Fact]
     public async Task MovePlayers_LastTimeOne_DoesNothing()
     {
         _state.LastTime = 1;
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "NH", Online = true, X = 100, Y = 100
-        };
+        });
 
         await _engine.MovePlayers(CancellationToken.None);
 
-        Assert.Equal(100, _state.Players["Hero"].X);
-        Assert.Equal(100, _state.Players["Hero"].Y);
+        Assert.Equal(100, _state.Players["Hero"]!.X);
+        Assert.Equal(100, _state.Players["Hero"]!.Y);
     }
 
     [Fact]

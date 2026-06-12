@@ -34,6 +34,7 @@ public class QuestEngineTests
         _state = new GameState
         {
             Clock = _testClock,
+            Players = new PlayerRepository(),
             LevelCalc = levelCalc,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
@@ -48,11 +49,11 @@ public class QuestEngineTests
     {
         for (var i = 0; i < 3; i++)
         {
-            _state.Players[$"P{i}"] = new Player
+            _state.Players.Add(new Player
             {
                 Name = $"P{i}", Online = true, Level = 50,
                 LastLogin = _testClock.Now - 40000,
-            };
+            });
         }
 
         await _engine.TryStartQuest(CancellationToken.None);
@@ -65,11 +66,11 @@ public class QuestEngineTests
     {
         for (var i = 0; i < 5; i++)
         {
-            _state.Players[$"P{i}"] = new Player
+            _state.Players.Add(new Player
             {
                 Name = $"P{i}", Online = true, Level = 30,
                 LastLogin = _testClock.Now - 40000,
-            };
+            });
         }
 
         await _engine.TryStartQuest(CancellationToken.None);
@@ -88,10 +89,10 @@ public class QuestEngineTests
 
         for (var i = 0; i < 4; i++)
         {
-            _state.Players[$"P{i}"] = new Player
+            _state.Players.Add(new Player
             {
                 Name = $"P{i}", Online = true, Level = 50, Next = 10000
-            };
+            });
         }
 
         await _engine.CheckTimedQuestCompletion(CancellationToken.None);
@@ -99,7 +100,7 @@ public class QuestEngineTests
         Assert.False(_state.Quest.IsActive);
         foreach (var i in Enumerable.Range(0, 4))
         {
-            Assert.Equal(7500, _state.Players[$"P{i}"].Next);
+            Assert.Equal(7500, _state.Players[$"P{i}"]!.Next);
         }
     }
 
@@ -114,16 +115,16 @@ public class QuestEngineTests
 
         for (var i = 0; i < 4; i++)
         {
-            _state.Players[$"P{i}"] = new Player
+            _state.Players.Add(new Player
             {
                 Name = $"P{i}", Online = true, Level = 50, Next = 10000
-            };
+            });
         }
 
         await _engine.CheckTimedQuestCompletion(CancellationToken.None);
 
         Assert.True(_state.Quest.IsActive);
-        Assert.Equal(10000, _state.Players["P0"].Next);
+        Assert.Equal(10000, _state.Players["P0"]!.Next);
     }
 
     [Fact]
@@ -136,10 +137,10 @@ public class QuestEngineTests
 
         for (var i = 0; i < 5; i++)
         {
-            _state.Players[$"P{i}"] = new Player
+            _state.Players.Add(new Player
             {
                 Name = $"P{i}", Online = true, Level = 0, Next = 1000
-            };
+            });
         }
 
         await _engine.QuestPenCheck("P0", CancellationToken.None);
@@ -148,8 +149,8 @@ public class QuestEngineTests
         // All online players should have increased TTL from the 15-step penalty
         foreach (var i in Enumerable.Range(0, 5))
         {
-            Assert.True(_state.Players[$"P{i}"].Next > 1000);
-            Assert.True(_state.Players[$"P{i}"].PenQuest > 0);
+            Assert.True(_state.Players[$"P{i}"]!.Next > 1000);
+            Assert.True(_state.Players[$"P{i}"]!.PenQuest > 0);
         }
     }
 
@@ -161,14 +162,14 @@ public class QuestEngineTests
         quest.State = QuestState.TimedActive;
         quest.Text = "test";
 
-        _state.Players["Other"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Other", Online = true, Level = 0, Next = 1000
-        };
+        });
 
         await _engine.QuestPenCheck("Other", CancellationToken.None);
 
         Assert.True(_state.Quest.IsActive);
-        Assert.Equal(1000, _state.Players["Other"].Next);
+        Assert.Equal(1000, _state.Players["Other"]!.Next);
     }
 }

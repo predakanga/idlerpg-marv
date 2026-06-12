@@ -44,6 +44,11 @@ public class IdleRpgPlugin : MarvPlugin
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
         var penaltyCalc = new PenaltyCalculator(levelCalc, _config.RpBase, _config.LimitPen);
 
+        var players = File.Exists(_config.DbFile)
+            ? new TsvPlayerStore(_config.DbFile).Load()
+            : [];
+        var playerRepo = new PlayerRepository(players);
+
         _state = new GameState
         {
             Clock = clock,
@@ -51,6 +56,7 @@ public class IdleRpgPlugin : MarvPlugin
             ModLog = new ModifierLog(_config.ModsFile),
             SilentMode = _config.SilentMode,
             PrimNick = bot.Self.Nick,
+            Players = playerRepo,
         };
 
         var passwords = new PasswordService();
@@ -73,15 +79,13 @@ public class IdleRpgPlugin : MarvPlugin
         _messagePenalty = new MessagePenaltyHandler(_state, _config, bot, penaltyCalc, channelTracker);
         _gameClock = new GameClock(_state, _config, bot, messenger, channelTracker, playerStore, eventEngine, combatEngine, movementEngine, questEngine);
 
-        // Load databases
-        if (File.Exists(_config.DbFile))
-            _state.Players = playerStore.Load();
+        // Load item database
         if (File.Exists(_config.ItemDbFile))
             _state.MapItems = itemStore.Load(clock.Now);
 
         // Snapshot players that were online in the previous session for WHO-based
         // auto-login on reconnect, then clear their online flags.
-        netsplitTracker.SnapshotOnlinePlayers(_state.Players);
+        netsplitTracker.SnapshotOnlinePlayers(playerRepo);
 
     }
 

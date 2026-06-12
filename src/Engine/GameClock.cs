@@ -51,11 +51,11 @@ public sealed class GameClock
     public async Task Tick(CancellationToken ct)
     {
         _state.LastReg = 0;
-        var online = _state.Players.Values.Count(p => p.Online);
+        var online = _state.Players.OnlineCount;
         if (online == 0) return;
 
-        var onlineEvil = _state.Players.Values.Count(p => p.Online && p.Alignment == Alignment.Evil);
-        var onlineGood = _state.Players.Values.Count(p => p.Online && p.Alignment == Alignment.Good);
+        var onlineEvil = _state.Players.OnlinePlayers.Count(p => p.Alignment == Alignment.Evil);
+        var onlineGood = _state.Players.OnlinePlayers.Count(p => p.Alignment == Alignment.Good);
 
         // Random events
         await TriggerRandomEvents(online, onlineEvil, onlineGood, ct);
@@ -116,9 +116,9 @@ public sealed class GameClock
         // Top players report every 10 hours
         if (report > 0 && report % 36000 < oldReport % 36000)
         {
-            var sorted = _state.Players
-                .OrderByDescending(kv => kv.Value.Level)
-                .ThenBy(kv => kv.Value.Next)
+            var sorted = _state.Players.All
+                .OrderByDescending(p => p.Level)
+                .ThenBy(p => p.Next)
                 .ToList();
 
             if (sorted.Count > 0)
@@ -126,14 +126,14 @@ public sealed class GameClock
 
             for (var i = 0; i < Math.Min(5, sorted.Count); i++)
             {
-                var (name, p) = sorted[i];
-                await _messenger.SendToChannel($"{name}, the level {p.Level} {p.Class}, is #{i + 1}! Next level in {DurationFormatter.Format(p.Next)}.", ct);
+                var p = sorted[i];
+                await _messenger.SendToChannel($"{p.Name}, the level {p.Level} {p.Class}, is #{i + 1}! Next level in {DurationFormatter.Format(p.Next)}.", ct);
             }
 
             // Update topic
             var top = string.Join(" ",
-                sorted.Take(3).Select((kv, i) =>
-                    $"#{i + 1}: {kv.Key}, lv. {kv.Value.Level} {kv.Value.Class};"));
+                sorted.Take(3).Select((p, i) =>
+                    $"#{i + 1}: {p.Name}, lv. {p.Level} {p.Class};"));
             await _bot.SetTopicAsync(_config.BotChan, $"{_config.HelpUrl} {top}", ct);
 
             // Backup
@@ -143,9 +143,9 @@ public sealed class GameClock
         // Hourly: challenge level 45+ player, remove bans
         if (report % 3600 < oldReport % 3600 && report > 0)
         {
-            var highLevel = _state.Players
-                .Where(kv => kv.Value.Online && kv.Value.Level > 44)
-                .Select(kv => kv.Key)
+            var highLevel = _state.Players.OnlinePlayers
+                .Where(p => p.Level > 44)
+                .Select(p => p.Name)
                 .ToList();
 
             if (highLevel.Count > 0 &&
@@ -182,9 +182,9 @@ public sealed class GameClock
         var curTime = _state.Clock.Now;
         var elapsed = curTime - _state.LastTime;
 
-        foreach (var (name, player) in _state.Players)
+        foreach (var player in _state.Players.OnlinePlayers.ToList())
         {
-            if (!player.Online || string.IsNullOrEmpty(player.Nick))
+            if (string.IsNullOrEmpty(player.Nick))
                 continue;
 
             if (!_channelTracker.IsOnChannel(player.Nick))
@@ -199,17 +199,17 @@ public sealed class GameClock
                 player.Level++;
                 player.Next += ttl;
 
-                await _messenger.SendToChannel($"{name}, the {player.Class}, has attained level {player.Level}! Next level in {DurationFormatter.Format(ttl)}.", ct);
+                await _messenger.SendToChannel($"{player.Name}, the {player.Class}, has attained level {player.Level}! Next level in {DurationFormatter.Format(ttl)}.", ct);
 
-                await _events.FindItem(name, ct);
-                await _combat.ChallengeOpp(name, ct);
+                await _events.FindItem(player.Name, ct);
+                await _combat.ChallengeOpp(player.Name, ct);
             }
         }
 
         // Save database every 60 seconds
         if (!_state.PauseMode && _state.RpReport % 60 < _state.OldRpReport % 60)
         {
-            _playerStore.Save(_state.Players);
+            _playerStore.Save(_state.Players.ToDictionary());
         }
 
         _state.OldRpReport = _state.RpReport;

@@ -41,6 +41,7 @@ public class PlayerCommandHandlerTests
         _state = new GameState
         {
             Clock = new TestGameClock(),
+            Players = new PlayerRepository(),
             LevelCalc = levelCalc,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
@@ -108,8 +109,8 @@ public class PlayerCommandHandlerTests
         var ctx = MakeCtx("register", "Hero", "pass", "God", "of", "War");
         await _handlers.HandleRegister(ctx, CancellationToken.None);
 
-        Assert.True(_state.Players.ContainsKey("Hero"));
         var player = _state.Players["Hero"];
+        Assert.NotNull(player);
         Assert.Equal("God of War", player.Class);
         Assert.Equal("TestNick", player.Nick);
         Assert.True(player.Online);
@@ -121,7 +122,7 @@ public class PlayerCommandHandlerTests
     public async Task Register_DuplicateName_Rejects()
     {
         _channelTracker.TrackJoin("TestNick", 0);
-        _state.Players["Hero"] = new Player { Name = "Hero" };
+        _state.Players.Add(new Player { Name = "Hero" });
 
         var ctx = MakeCtx("register", "Hero", "pass", "Fighter");
         await _handlers.HandleRegister(ctx, CancellationToken.None);
@@ -145,20 +146,20 @@ public class PlayerCommandHandlerTests
     public async Task Login_Success_SetsOnline()
     {
         _channelTracker.TrackJoin("TestNick", 0);
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero",
             Pass = DESCrypt.Crypt("secret", "ab"),
             Level = 5,
             Class = "Warrior",
             Next = 1000,
-        };
+        });
 
         var ctx = MakeCtx("login", "Hero", "secret");
         await _handlers.HandleLogin(ctx, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"].Online);
-        Assert.Equal("TestNick", _state.Players["Hero"].Nick);
+        Assert.True(_state.Players["Hero"]!.Online);
+        Assert.Equal("TestNick", _state.Players["Hero"]!.Nick);
 
         await _bot.Received().SendNoticeAsync("TestNick",
             Arg.Is<string>(s => s.StartsWith("Logon successful.")),
@@ -169,18 +170,18 @@ public class PlayerCommandHandlerTests
     public async Task Login_WrongPassword_Rejects()
     {
         _channelTracker.TrackJoin("TestNick", 0);
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero",
             Pass = DESCrypt.Crypt("secret", "ab"),
-        };
+        });
 
         var ctx = MakeCtx("login", "Hero", "wrongpass");
         await _handlers.HandleLogin(ctx, CancellationToken.None);
 
         await _bot.Received().SendNoticeAsync("TestNick",
             "Wrong password.", Arg.Any<CancellationToken>());
-        Assert.False(_state.Players["Hero"].Online);
+        Assert.False(_state.Players["Hero"]!.Online);
     }
 
     [Fact]
@@ -197,13 +198,13 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Logout_LoggedIn_AppliesPenalty()
     {
-        _state.Players["Hero"] = new Player { Name = "Hero", Nick = "TestNick", Online = true, Next = 500 };
+        _state.Players.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Next = 500 });
 
         var ctx = MakeCtx("logout");
         await _handlers.HandleLogout(ctx, CancellationToken.None);
 
-        Assert.False(_state.Players["Hero"].Online);
-        Assert.True(_state.Players["Hero"].Next > 500);
+        Assert.False(_state.Players["Hero"]!.Online);
+        Assert.True(_state.Players["Hero"]!.Next > 500);
     }
 
     [Fact]
@@ -219,11 +220,11 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Whoami_LoggedIn_ShowsInfo()
     {
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "TestNick", Online = true,
             Level = 3, Class = "Warrior", Next = 1234
-        };
+        });
 
         var ctx = MakeCtx("whoami");
         await _handlers.HandleWhoami(ctx, CancellationToken.None);
@@ -236,12 +237,12 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Newpass_ChangesPassword()
     {
-        _state.Players["Hero"] = new Player { Name = "Hero", Nick = "TestNick", Online = true, Pass = "old" };
+        _state.Players.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Pass = "old" });
 
         var ctx = MakeCtx("newpass", "newpass123");
         await _handlers.HandleNewpass(ctx, CancellationToken.None);
 
-        Assert.NotEqual("old", _state.Players["Hero"].Pass);
+        Assert.NotEqual("old", _state.Players["Hero"]!.Pass);
         await _bot.Received().SendMessageAsync("TestNick",
             "Your password was changed.", Arg.Any<CancellationToken>());
     }
@@ -249,23 +250,23 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Align_ChangesAlignment()
     {
-        _state.Players["Hero"] = new Player { Name = "Hero", Nick = "TestNick", Online = true };
+        _state.Players.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true });
 
         var ctx = MakeCtx("align", "evil");
         await _handlers.HandleAlign(ctx, CancellationToken.None);
 
-        Assert.Equal(Alignment.Evil, _state.Players["Hero"].Alignment);
+        Assert.Equal(Alignment.Evil, _state.Players["Hero"]!.Alignment);
     }
 
     [Fact]
     public async Task Removeme_DeletesAccount()
     {
-        _state.Players["Hero"] = new Player { Name = "Hero", Nick = "TestNick", Online = true, Class = "Warrior" };
+        _state.Players.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Class = "Warrior" });
 
         var ctx = MakeCtx("removeme");
         await _handlers.HandleRemoveme(ctx, CancellationToken.None);
 
-        Assert.False(_state.Players.ContainsKey("Hero"));
+        Assert.False(_state.Players["Hero"] is not null);
     }
 
     [Fact]
@@ -292,10 +293,10 @@ public class PlayerCommandHandlerTests
     [Fact]
     public async Task Info_Admin_IncludesStatsFields()
     {
-        _state.Players["AdminChar"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "AdminChar", Nick = "TestNick", Online = true, IsAdmin = true
-        };
+        });
 
         var ctx = MakeCtx("info");
         await _handlers.HandleInfo(ctx, CancellationToken.None);

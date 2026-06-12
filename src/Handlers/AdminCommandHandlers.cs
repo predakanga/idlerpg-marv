@@ -45,9 +45,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleDel(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to DEL.", ct);
             return;
@@ -59,7 +57,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        if (_state.Players[ctx.Args[0]] is null)
         {
             await _messenger.SendToUser(nick, $"No such account {ctx.Args[0]}.", ct);
             return;
@@ -73,9 +71,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleDelold(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to DELOLD.", ct);
             return;
@@ -89,9 +85,9 @@ public sealed class AdminCommandHandlers
 
         var now = _state.Clock.Now;
         var cutoff = days * 86400;
-        var toRemove = _state.Players
-            .Where(kv => (now - kv.Value.LastLogin) > cutoff && !kv.Value.Online)
-            .Select(kv => kv.Key)
+        var toRemove = _state.Players.All
+            .Where(p => (now - p.LastLogin) > cutoff && !p.Online)
+            .Select(p => p.Name)
             .ToList();
 
         foreach (var key in toRemove)
@@ -104,10 +100,10 @@ public sealed class AdminCommandHandlers
     public async Task HandleMkadmin(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var caller = _state.Players.FindByNick(nick);
 
-        if (!_state.HasAccess(username) ||
-            (_config.OwnerAddOnly && _config.Owner != username))
+        if (!(caller?.IsAdmin ?? false) ||
+            (_config.OwnerAddOnly && _config.Owner != caller?.Name))
         {
             await _messenger.SendToUser(nick, "You don't have access to MKADMIN.", ct);
             return;
@@ -119,13 +115,13 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        if (_state.Players[ctx.Args[0]] is not { } target)
         {
             await _messenger.SendToUser(nick, $"No such account {ctx.Args[0]}.", ct);
             return;
         }
 
-        _state.Players[ctx.Args[0]].IsAdmin = true;
+        target.IsAdmin = true;
         await _messenger.SendToUser(nick, $"Account {ctx.Args[0]} is now a bot admin.", ct);
     }
 
@@ -133,10 +129,10 @@ public sealed class AdminCommandHandlers
     public async Task HandleDeladmin(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var caller = _state.Players.FindByNick(nick);
 
-        if (!_state.HasAccess(username) ||
-            (_config.OwnerDelOnly && _config.Owner != username))
+        if (!(caller?.IsAdmin ?? false) ||
+            (_config.OwnerDelOnly && _config.Owner != caller?.Name))
         {
             await _messenger.SendToUser(nick, "You don't have access to DELADMIN.", ct);
             return;
@@ -148,7 +144,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        if (_state.Players[ctx.Args[0]] is not { } target)
         {
             await _messenger.SendToUser(nick, $"No such account {ctx.Args[0]}.", ct);
             return;
@@ -160,7 +156,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        _state.Players[ctx.Args[0]].IsAdmin = false;
+        target.IsAdmin = false;
         await _messenger.SendToUser(nick, $"Account {ctx.Args[0]} is no longer a bot admin.", ct);
     }
 
@@ -168,9 +164,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleHog(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to HOG.", ct);
             return;
@@ -184,9 +178,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleChpass(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to CHPASS.", ct);
             return;
@@ -198,13 +190,13 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        if (_state.Players[ctx.Args[0]] is not { } target)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
-        _state.Players[ctx.Args[0]].Pass = _passwords.HashPassword(ctx.Args[1]);
+        target.Pass = _passwords.HashPassword(ctx.Args[1]);
         await _messenger.SendToUser(nick, $"Password for {ctx.Args[0]} changed.", ct);
     }
 
@@ -212,9 +204,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleChuser(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to CHUSER.", ct);
             return;
@@ -226,22 +216,21 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        if (_state.Players[ctx.Args[0]] is not { } player)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
-        if (_state.Players.ContainsKey(ctx.Args[1]))
+        if (_state.Players[ctx.Args[1]] is not null)
         {
             await _messenger.SendToUser(nick, $"Username {ctx.Args[1]} is already taken.", ct);
             return;
         }
 
-        var player = _state.Players[ctx.Args[0]];
         _state.Players.Remove(ctx.Args[0]);
         player.Name = ctx.Args[1];
-        _state.Players[ctx.Args[1]] = player;
+        _state.Players.Add(player);
         await _messenger.SendToUser(nick, $"Username for {ctx.Args[0]} changed to {ctx.Args[1]}.", ct);
     }
 
@@ -249,9 +238,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleChclass(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to CHCLASS.", ct);
             return;
@@ -263,14 +250,14 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        if (_state.Players[ctx.Args[0]] is not { } target)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
         var newClass = string.Join(" ", ctx.Args.Skip(1));
-        _state.Players[ctx.Args[0]].Class = newClass;
+        target.Class = newClass;
         await _messenger.SendToUser(nick, $"Class for {ctx.Args[0]} changed to {newClass}.", ct);
     }
 
@@ -278,9 +265,7 @@ public sealed class AdminCommandHandlers
     public async Task HandlePush(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to PUSH.", ct);
             return;
@@ -292,7 +277,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.TryGetValue(ctx.Args[0], out var player))
+        if (_state.Players[ctx.Args[0]] is not { } player)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
@@ -315,9 +300,7 @@ public sealed class AdminCommandHandlers
     public async Task HandlePause(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to PAUSE.", ct);
             return;
@@ -331,9 +314,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleSilent(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to SILENT.", ct);
             return;
@@ -353,9 +334,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleBackup(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to BACKUP.", ct);
             return;
@@ -370,9 +349,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleReloaddb(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to RELOADDB.", ct);
             return;
@@ -384,7 +361,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        _state.Players = _playerStore.Load();
+        _state.Players.ReplaceAll(_playerStore.Load());
         await _messenger.SendToUser(nick, $"Reread player database file; {_state.Players.Count} accounts loaded.", ct);
     }
 
@@ -392,15 +369,13 @@ public sealed class AdminCommandHandlers
     public async Task HandleDie(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to DIE.", ct);
             return;
         }
 
-        _playerStore.Save(_state.Players);
+        _playerStore.Save(_state.Players.ToDictionary());
         await _bot.SendRawAsync(new IrcMessage("QUIT", [$"DIE from {ctx.Sender.Hostmask}"]), ct);
     }
 
@@ -408,15 +383,13 @@ public sealed class AdminCommandHandlers
     public async Task HandleRestart(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to RESTART.", ct);
             return;
         }
 
-        _playerStore.Save(_state.Players);
+        _playerStore.Save(_state.Players.ToDictionary());
         await _bot.SendRawAsync(new IrcMessage("QUIT", [$"RESTART from {ctx.Sender.Hostmask}"]), ct);
     }
 
@@ -424,9 +397,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleJump(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to JUMP.", ct);
             return;
@@ -438,7 +409,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        _playerStore.Save(_state.Players);
+        _playerStore.Save(_state.Players.ToDictionary());
         await _bot.SendRawAsync(new IrcMessage("QUIT", [$"JUMP to {ctx.Args[0]} from {ctx.Sender.Hostmask}"]), ct);
     }
 
@@ -446,9 +417,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleClearq(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to CLEARQ.", ct);
             return;
@@ -463,9 +432,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleIrc(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
@@ -482,9 +449,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleTopic(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
@@ -493,11 +458,11 @@ public sealed class AdminCommandHandlers
         await _messenger.SendToUser(nick, "Okay.", ct);
 
         var top = string.Join(" ",
-            _state.Players
-                .OrderByDescending(kv => kv.Value.Level)
-                .ThenBy(kv => kv.Value.Next)
+            _state.Players.All
+                .OrderByDescending(p => p.Level)
+                .ThenBy(p => p.Next)
                 .Take(3)
-                .Select((kv, i) => $"#{i + 1}: {kv.Key}, lv. {kv.Value.Level} {kv.Value.Class};"));
+                .Select((p, i) => $"#{i + 1}: {p.Name}, lv. {p.Level} {p.Class};"));
 
         await _bot.SetTopicAsync(_config.BotChan, $"{ctx.ArgString} {top}", ct);
     }
@@ -506,9 +471,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleMove(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
@@ -522,7 +485,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.TryGetValue(ctx.Args[0], out var player))
+        if (_state.Players[ctx.Args[0]] is not { } player)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
@@ -539,9 +502,7 @@ public sealed class AdminCommandHandlers
     public async Task HandlePit(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
@@ -553,13 +514,13 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        if (_state.Players[ctx.Args[0]] is null)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[1]))
+        if (_state.Players[ctx.Args[1]] is null)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[1]}.", ct);
             return;
@@ -579,7 +540,7 @@ public sealed class AdminCommandHandlers
             return;
         }
 
-        if (!_state.Players.ContainsKey(ctx.Args[0]))
+        if (_state.Players[ctx.Args[0]] is null)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
@@ -608,9 +569,7 @@ public sealed class AdminCommandHandlers
     public async Task HandleRehash(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
-
-        if (!_state.HasAccess(username))
+        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to REHASH.", ct);
             return;

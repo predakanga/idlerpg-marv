@@ -53,7 +53,7 @@ See also [architecture.md](../architecture.md) for the current architecture.
 | [CS-20](CS-20_extract_ichannel_messenger.md) | Extract `IChannelMessenger` | Medium | **Done** | None |
 | [CS-21](CS-21_extract_password_service.md) | Extract `PasswordService` | Low | **Done** | None |
 | [CS-22](CS-22_extract_channel_netsplit_trackers.md) | Extract `ChannelTracker` + `NetsplitTracker` | Medium | **Done** | None |
-| [CS-23](CS-23_extract_player_repository.md) | Extract `PlayerRepository` | Medium | Open | CS-22 |
+| [CS-23](CS-23_extract_player_repository.md) | Extract `PlayerRepository` | Medium | **Done** | CS-22 |
 | [CS-24](CS-24_persistence_interfaces.md) | Interface-wrap persistence | Low | **Done** | None |
 | [CS-25](CS-25_pure_calculators.md) | Pure-ify calculators | Medium | **Done** | CS-23 |
 | [CS-26](CS-26_combat_result_type.md) | Extract `CombatResult` + refactor `CombatEngine` | Medium | **Done** | CS-25 |

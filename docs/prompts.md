@@ -185,3 +185,13 @@ It doesn't look like you've been updating README.md as you've been completing th
 **Date:** 2026-06-12
 **Prompt:**
 Wait, you marked CS-23 as completed but you I'm pretty sure that hasn't been done. You may have mistaken updating the spec in commit 992b7a2dc31dabc2ded2a7e0c798219fe7b479ac for actually actioning it
+
+## Implement CS-23: Extract PlayerRepository
+**Date:** 2026-06-12
+**Prompt:**
+Okay, next let's implement CS-23
+
+## Continue CS-23 implementation
+**Date:** 2026-06-12
+**Prompt:**
+Continue

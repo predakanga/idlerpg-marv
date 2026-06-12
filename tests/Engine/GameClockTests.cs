@@ -37,6 +37,7 @@ public class GameClockTests
         _state = new GameState
         {
             Clock = _testClock,
+            Players = new PlayerRepository(),
             LevelCalc = levelCalc,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
@@ -55,14 +56,14 @@ public class GameClockTests
     [Fact]
     public async Task Tick_NoOnlinePlayers_DoesNothing()
     {
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HN", Online = false, Level = 5, Next = 5000,
-        };
+        });
 
         await _clock.Tick(CancellationToken.None);
 
-        Assert.Equal(5000, _state.Players["Hero"].Next);
+        Assert.Equal(5000, _state.Players["Hero"]!.Next);
     }
 
     [Fact]
@@ -79,31 +80,31 @@ public class GameClockTests
     public async Task Tick_ReducesPlayerTtl()
     {
         _state.LastTime = _testClock.Now - 10;
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 50000,
-        };
+        });
         _channelTracker.TrackJoin("HN", _testClock.Now - 100);
 
         await _clock.Tick(CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"].Next < 50000);
+        Assert.True(_state.Players["Hero"]!.Next < 50000);
     }
 
     [Fact]
     public async Task Tick_PlayerLevelsUp_WhenNextReachesZero()
     {
         _state.LastTime = _testClock.Now - 10;
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 5,
             Class = "Warrior",
-        };
+        });
         _channelTracker.TrackJoin("HN", _testClock.Now - 100);
 
         await _clock.Tick(CancellationToken.None);
 
-        Assert.Equal(6, _state.Players["Hero"].Level);
+        Assert.Equal(6, _state.Players["Hero"]!.Level);
         await _bot.Received().SendMessageAsync("#test",
             Arg.Is<string>(s => s.Contains("attained level 6")),
             Arg.Any<CancellationToken>());
@@ -113,15 +114,15 @@ public class GameClockTests
     public async Task Tick_LastTimeOne_SkipsLevelProcessing()
     {
         _state.LastTime = 1;
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HN", Online = true, Level = 5, Next = 5,
-        };
+        });
         _channelTracker.TrackJoin("HN", _testClock.Now - 100);
 
         await _clock.Tick(CancellationToken.None);
 
-        Assert.Equal(5, _state.Players["Hero"].Next);
-        Assert.Equal(5, _state.Players["Hero"].Level);
+        Assert.Equal(5, _state.Players["Hero"]!.Next);
+        Assert.Equal(5, _state.Players["Hero"]!.Level);
     }
 }

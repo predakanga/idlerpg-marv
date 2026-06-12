@@ -32,15 +32,16 @@ public class AdminCommandHandlerTests
         _state = new GameState
         {
             Clock = new TestGameClock(),
+            Players = new PlayerRepository(),
             LevelCalc = levelCalc,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };
 
-        _state.Players["AdminChar"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "AdminChar", Nick = "Admin", Online = true, IsAdmin = true
-        };
+        });
 
         var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
         var eventEngine = new EventEngine(_state, _config, messenger, [], []);
@@ -69,7 +70,7 @@ public class AdminCommandHandlerTests
     [Fact]
     public async Task Del_NonAdmin_Rejected()
     {
-        _state.Players["Regular"] = new Player { Name = "Regular", Nick = "User", Online = true };
+        _state.Players.Add(new Player { Name = "Regular", Nick = "User", Online = true });
         var ctx = MakeCtx("User", "del", "SomePlayer");
         await _handlers.HandleDel(ctx, CancellationToken.None);
 
@@ -80,11 +81,11 @@ public class AdminCommandHandlerTests
     [Fact]
     public async Task Del_Admin_RemovesPlayer()
     {
-        _state.Players["Target"] = new Player { Name = "Target" };
+        _state.Players.Add(new Player { Name = "Target" });
         var ctx = MakeCtx("Admin", "del", "Target");
         await _handlers.HandleDel(ctx, CancellationToken.None);
 
-        Assert.False(_state.Players.ContainsKey("Target"));
+        Assert.False(_state.Players["Target"] is not null);
     }
 
     [Fact]
@@ -100,11 +101,11 @@ public class AdminCommandHandlerTests
     [Fact]
     public async Task Mkadmin_OwnerOnly_GrantsAdmin()
     {
-        _state.Players["Regular"] = new Player { Name = "Regular" };
+        _state.Players.Add(new Player { Name = "Regular" });
         var ctx = MakeCtx("Admin", "mkadmin", "Regular");
         await _handlers.HandleMkadmin(ctx, CancellationToken.None);
 
-        Assert.True(_state.Players["Regular"].IsAdmin);
+        Assert.True(_state.Players["Regular"]!.IsAdmin);
     }
 
     [Fact]
@@ -115,27 +116,27 @@ public class AdminCommandHandlerTests
 
         await _bot.Received().SendMessageAsync("Admin",
             "Cannot DELADMIN owner account.", Arg.Any<CancellationToken>());
-        Assert.True(_state.Players["AdminChar"].IsAdmin);
+        Assert.True(_state.Players["AdminChar"]!.IsAdmin);
     }
 
     [Fact]
     public async Task Push_ReducesTtl()
     {
-        _state.Players["Target"] = new Player { Name = "Target", Level = 5, Next = 1000 };
+        _state.Players.Add(new Player { Name = "Target", Level = 5, Next = 1000 });
         var ctx = MakeCtx("Admin", "push", "Target", "200");
         await _handlers.HandlePush(ctx, CancellationToken.None);
 
-        Assert.Equal(800, _state.Players["Target"].Next);
+        Assert.Equal(800, _state.Players["Target"]!.Next);
     }
 
     [Fact]
     public async Task Push_OverTtl_SetsToZero()
     {
-        _state.Players["Target"] = new Player { Name = "Target", Level = 5, Next = 100 };
+        _state.Players.Add(new Player { Name = "Target", Level = 5, Next = 100 });
         var ctx = MakeCtx("Admin", "push", "Target", "500");
         await _handlers.HandlePush(ctx, CancellationToken.None);
 
-        Assert.Equal(0, _state.Players["Target"].Next);
+        Assert.Equal(0, _state.Players["Target"]!.Next);
     }
 
     [Fact]
@@ -161,40 +162,40 @@ public class AdminCommandHandlerTests
     [Fact]
     public async Task Chclass_ChangesClass()
     {
-        _state.Players["Target"] = new Player { Name = "Target", Class = "Old" };
+        _state.Players.Add(new Player { Name = "Target", Class = "Old" });
         var ctx = MakeCtx("Admin", "chclass", "Target", "God", "of", "Thunder");
         await _handlers.HandleChclass(ctx, CancellationToken.None);
 
-        Assert.Equal("God of Thunder", _state.Players["Target"].Class);
+        Assert.Equal("God of Thunder", _state.Players["Target"]!.Class);
     }
 
     [Fact]
     public async Task Chuser_RenamesAccount()
     {
-        _state.Players["OldName"] = new Player { Name = "OldName", Class = "Warrior" };
+        _state.Players.Add(new Player { Name = "OldName", Class = "Warrior" });
         var ctx = MakeCtx("Admin", "chuser", "OldName", "NewName");
         await _handlers.HandleChuser(ctx, CancellationToken.None);
 
-        Assert.False(_state.Players.ContainsKey("OldName"));
-        Assert.True(_state.Players.ContainsKey("NewName"));
-        Assert.Equal("NewName", _state.Players["NewName"].Name);
+        Assert.False(_state.Players["OldName"] is not null);
+        Assert.True(_state.Players["NewName"] is not null);
+        Assert.Equal("NewName", _state.Players["NewName"]!.Name);
     }
 
     [Fact]
     public async Task Move_SetsCoordinates()
     {
-        _state.Players["Target"] = new Player { Name = "Target" };
+        _state.Players.Add(new Player { Name = "Target" });
         var ctx = MakeCtx("Admin", "move", "Target", "100", "200");
         await _handlers.HandleMove(ctx, CancellationToken.None);
 
-        Assert.Equal(100, _state.Players["Target"].X);
-        Assert.Equal(200, _state.Players["Target"].Y);
+        Assert.Equal(100, _state.Players["Target"]!.X);
+        Assert.Equal(200, _state.Players["Target"]!.Y);
     }
 
     [Fact]
     public async Task Fight_Stub_NotEligible()
     {
-        _state.Players["Target"] = new Player { Name = "Target" };
+        _state.Players.Add(new Player { Name = "Target" });
         var ctx = MakeCtx("User", "fight", "Target");
         await _handlers.HandleFight(ctx, CancellationToken.None);
 
@@ -229,7 +230,7 @@ public class AdminCommandHandlerTests
     [Fact]
     public async Task Clearq_NonAdmin_Rejected()
     {
-        _state.Players["Regular"] = new Player { Name = "Regular", Nick = "User", Online = true };
+        _state.Players.Add(new Player { Name = "Regular", Nick = "User", Online = true });
         var ctx = MakeCtx("User", "clearq");
         await _handlers.HandleClearq(ctx, CancellationToken.None);
 
@@ -262,7 +263,7 @@ public class AdminCommandHandlerTests
     [Fact]
     public async Task Rehash_NonAdmin_Rejected()
     {
-        _state.Players["Regular"] = new Player { Name = "Regular", Nick = "User", Online = true };
+        _state.Players.Add(new Player { Name = "Regular", Nick = "User", Online = true });
         var ctx = MakeCtx("User", "rehash");
         await _handlers.HandleRehash(ctx, CancellationToken.None);
 

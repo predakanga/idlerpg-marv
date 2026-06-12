@@ -43,11 +43,11 @@ public sealed class PlayerCommandHandlers
     public async Task HandleRegister(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var existing = _state.Players.FindByNick(nick);
 
-        if (username is not null)
+        if (existing is not null)
         {
-            await _messenger.SendToUser(nick, $"Sorry, you are already online as {username}.", ct);
+            await _messenger.SendToUser(nick, $"Sorry, you are already online as {existing.Name}.", ct);
             return;
         }
 
@@ -68,8 +68,8 @@ public sealed class PlayerCommandHandlers
             return;
         }
 
-        if (_state.Players.ContainsKey(charName) ||
-            (_config.CaseMatters && _state.Players.Keys.Any(k => string.Equals(k, charName, StringComparison.OrdinalIgnoreCase))))
+        if (_state.Players[charName] is not null ||
+            (_config.CaseMatters && _state.Players.ExistsCaseInsensitive(charName)))
         {
             await _messenger.SendToUser(nick, "Sorry, that character name is already in use.", ct);
             return;
@@ -152,7 +152,7 @@ public sealed class PlayerCommandHandlers
             Y = _state.Rng.Next(_config.MapY),
         };
 
-        _state.Players[charName] = player;
+        _state.Players.Add(player);
 
         await _messenger.SendToChannel($"Welcome {nick}'s new player {charName}, the {charClass}! Next level in {DurationFormatter.Format(_config.RpBase)}.", ct);
         await _messenger.SendToUser(nick, $"Success! Account {charName} created. You have {_config.RpBase} seconds idleness until you reach level 1. ", ct);
@@ -166,11 +166,11 @@ public sealed class PlayerCommandHandlers
     public async Task HandleLogin(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var existing = _state.Players.FindByNick(nick);
 
-        if (username is not null)
+        if (existing is not null)
         {
-            await _messenger.NoticeUser(nick, $"Sorry, you are already online as {username}.", ct);
+            await _messenger.NoticeUser(nick, $"Sorry, you are already online as {existing.Name}.", ct);
             return;
         }
 
@@ -183,7 +183,7 @@ public sealed class PlayerCommandHandlers
         var charName = ctx.Args[0];
         var password = ctx.Args[1];
 
-        if (!_state.Players.TryGetValue(charName, out var player))
+        if (_state.Players[charName] is not { } player)
         {
             await _messenger.NoticeUser(nick, "Sorry, no such account name. Note that account names are case sensitive.", ct);
             return;
@@ -204,9 +204,7 @@ public sealed class PlayerCommandHandlers
         if (_config.VoiceOnLogin)
             await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
 
-        player.Online = true;
-        player.Nick = nick;
-        player.UserHost = ctx.Sender.Hostmask;
+        _state.Players.SetOnline(charName, nick, ctx.Sender.Hostmask);
         player.LastLogin = _state.Clock.Now;
 
         await _messenger.SendToChannel($"{charName}, the level {player.Level} {player.Class}, is now online from nickname {nick}. Next level in {DurationFormatter.Format(player.Next)}.", ct);
@@ -217,21 +215,19 @@ public sealed class PlayerCommandHandlers
     public async Task HandleLogout(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
-        if (username is null)
+        if (player is null)
         {
             await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
-        var player = _state.Players[username];
-        await _quest.QuestPenCheck(username, ct);
+        await _quest.QuestPenCheck(player.Name, ct);
         var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Logout, player.Level);
         player.PenLogout += pen;
         player.Next += pen;
-        player.Online = false;
-        player.Nick = "";
+        _state.Players.SetOffline(player.Name);
         await _messenger.NoticeUser(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for LOGOUT command.", ct);
     }
 
@@ -239,16 +235,15 @@ public sealed class PlayerCommandHandlers
     public async Task HandleWhoami(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
-        if (username is null)
+        if (player is null)
         {
             await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
-        var p = _state.Players[username];
-        await _messenger.SendToUser(nick, $"You are {username}, the level {p.Level} {p.Class}. Next level in {DurationFormatter.Format(p.Next)}", ct);
+        await _messenger.SendToUser(nick, $"You are {player.Name}, the level {player.Level} {player.Class}. Next level in {DurationFormatter.Format(player.Next)}", ct);
     }
 
     /// <summary>
@@ -258,9 +253,9 @@ public sealed class PlayerCommandHandlers
     public async Task HandleNewpass(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
-        if (username is null)
+        if (player is null)
         {
             await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
@@ -272,7 +267,7 @@ public sealed class PlayerCommandHandlers
             return;
         }
 
-        _state.Players[username].Pass = _passwords.HashPassword(ctx.Args[0]);
+        player.Pass = _passwords.HashPassword(ctx.Args[0]);
         await _messenger.SendToUser(nick, "Your password was changed.", ct);
     }
 
@@ -283,9 +278,9 @@ public sealed class PlayerCommandHandlers
     public async Task HandleAlign(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
-        if (username is null)
+        if (player is null)
         {
             await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
@@ -299,9 +294,9 @@ public sealed class PlayerCommandHandlers
         }
 
         var alignment = AlignmentExtensions.ParseAlignment(ctx.Args[0]);
-        _state.Players[username].Alignment = alignment;
+        player.Alignment = alignment;
 
-        await _messenger.SendToChannel($"{username} has changed alignment to: {alignment.ToDisplayName()}.", ct);
+        await _messenger.SendToChannel($"{player.Name} has changed alignment to: {alignment.ToDisplayName()}.", ct);
         await _messenger.SendToUser(nick, $"Your alignment was changed to {alignment.ToDisplayName()}.", ct);
     }
 
@@ -309,18 +304,17 @@ public sealed class PlayerCommandHandlers
     public async Task HandleRemoveme(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
-        if (username is null)
+        if (player is null)
         {
             await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
-        var p = _state.Players[username];
-        await _messenger.SendToUser(nick, $"Account {username} removed.", ct);
-        await _messenger.SendToChannel($"{ctx.Sender.Hostmask} removed his account, {username}, the {p.Class}.", ct);
-        _state.Players.Remove(username);
+        await _messenger.SendToUser(nick, $"Account {player.Name} removed.", ct);
+        await _messenger.SendToChannel($"{ctx.Sender.Hostmask} removed his account, {player.Name}, the {player.Class}.", ct);
+        _state.Players.Remove(player.Name);
     }
 
     /// <summary>Handles the QUEST command (query, not admin).</summary>
@@ -361,41 +355,40 @@ public sealed class PlayerCommandHandlers
             return;
 
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
-        if (username is null)
+        if (player is null)
         {
             await _messenger.SendToUser(nick, "You are not logged in.", ct);
             return;
         }
 
-        string target;
+        Player target;
         if (ctx.Args.Count > 0 && !string.IsNullOrEmpty(ctx.Args[0]))
         {
-            if (!_state.Players.ContainsKey(ctx.Args[0]))
+            if (_state.Players[ctx.Args[0]] is not { } t)
             {
                 await _messenger.SendToUser(nick, "No such user.", ct);
                 return;
             }
-            target = ctx.Args[0];
+            target = t;
         }
         else
         {
-            target = username;
+            target = player;
         }
 
-        var p = _state.Players[target];
-        var online = p.Online ? "Online" : "Offline";
-        await _messenger.SendToUser(nick, $"{target}: Level {p.Level} {p.Class}; Status: {online}; TTL: {DurationFormatter.Format(p.Next)}; Idled: {DurationFormatter.Format(p.Idled)}; Item sum: {ItemCalculator.ItemSum(p)}", ct);
+        var online = target.Online ? "Online" : "Offline";
+        await _messenger.SendToUser(nick, $"{target.Name}: Level {target.Level} {target.Class}; Status: {online}; TTL: {DurationFormatter.Format(target.Next)}; Idled: {DurationFormatter.Format(target.Idled)}; Item sum: {ItemCalculator.ItemSum(target)}", ct);
     }
 
     /// <summary>Handles the HELP command.</summary>
     public async Task HandleHelp(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var player = _state.Players.FindByNick(nick);
 
-        if (!_state.HasAccess(username))
+        if (!(player?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, $"For information on IRPG bot commands, see {_config.HelpUrl}", ct);
         }
@@ -410,28 +403,28 @@ public sealed class PlayerCommandHandlers
     public async Task HandleInfo(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var username = _state.FindUser(nick);
+        var isAdmin = _state.Players.FindByNick(nick)?.IsAdmin ?? false;
 
-        if (!_state.HasAccess(username) && _config.AllowUserInfo)
+        if (!isAdmin && _config.AllowUserInfo)
         {
             var admins = string.Join(", ",
-                _state.Players.Values
-                    .Where(p => p.IsAdmin && p.Online)
+                _state.Players.OnlinePlayers
+                    .Where(p => p.IsAdmin)
                     .Select(p => p.Nick));
 
             await _messenger.SendToUser(nick, $"IRPG bot v3.3 by jotun, http://idlerpg.net/. Admins online: {admins}.", ct);
         }
-        else if (!_state.HasAccess(username))
+        else if (!isAdmin)
         {
             await _messenger.SendToUser(nick, "You do not have access to INFO.", ct);
         }
         else
         {
-            var onlineCount = _state.Players.Values.Count(p => p.Online);
+            var onlineCount = _state.Players.OnlineCount;
             var totalCount = _state.Players.Count;
             var admins = string.Join(", ",
-                _state.Players.Values
-                    .Where(p => p.IsAdmin && p.Online)
+                _state.Players.OnlinePlayers
+                    .Where(p => p.IsAdmin)
                     .Select(p => p.Nick));
 
             var stats = _bot.Statistics;

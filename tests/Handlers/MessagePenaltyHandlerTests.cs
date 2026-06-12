@@ -40,6 +40,7 @@ public class MessagePenaltyHandlerTests
         _state = new GameState
         {
             Clock = _testClock,
+            Players = new PlayerRepository(),
             LevelCalc = levelCalc,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
@@ -67,11 +68,11 @@ public class MessagePenaltyHandlerTests
     [Fact]
     public async Task HandleChannelMessage_AppliesPenaltyToOnlinePlayer()
     {
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
-        };
+        });
 
         var evt = new MessageEvent
         {
@@ -83,18 +84,18 @@ public class MessagePenaltyHandlerTests
 
         await _handler.HandleChannelMessage(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"].Next > 5000);
+        Assert.True(_state.Players["Hero"]!.Next > 5000);
         await _bot.Received(1).SendNoticeAsync("HeroNick", Arg.Is<string>(s => s.Contains("Penalty")), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task HandleChannelMessage_IgnoresDirectMessages()
     {
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
-        };
+        });
 
         var evt = new MessageEvent
         {
@@ -106,7 +107,7 @@ public class MessagePenaltyHandlerTests
 
         await _handler.HandleChannelMessage(evt, CancellationToken.None);
 
-        Assert.Equal(5000, _state.Players["Hero"].Next);
+        Assert.Equal(5000, _state.Players["Hero"]!.Next);
     }
 
     [Fact]
@@ -132,11 +133,11 @@ public class MessagePenaltyHandlerTests
     [Fact]
     public async Task HandleChannelMessage_AdvertBan_IgnoresOldJoiners()
     {
-        _state.Players["Regular"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Regular", Nick = "RegularNick", Online = true,
             Level = 5, Next = 5000,
-        };
+        });
         _channelTracker.TrackJoin("RegularNick", _testClock.Now - 200); // joined 200 seconds ago
 
         var evt = new MessageEvent
@@ -150,17 +151,17 @@ public class MessagePenaltyHandlerTests
         await _handler.HandleChannelMessage(evt, CancellationToken.None);
 
         await _bot.DidNotReceive().KickAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        Assert.True(_state.Players["Regular"].Next > 5000);
+        Assert.True(_state.Players["Regular"]!.Next > 5000);
     }
 
     [Fact]
     public async Task HandleChannelNotice_AppliesPenalty()
     {
-        _state.Players["Hero"] = new Player
+        _state.Players.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
-        };
+        });
 
         var evt = new NoticeEvent
         {
@@ -172,6 +173,6 @@ public class MessagePenaltyHandlerTests
 
         await _handler.HandleChannelNotice(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"].Next > 5000);
+        Assert.True(_state.Players["Hero"]!.Next > 5000);
     }
 }

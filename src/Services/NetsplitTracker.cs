@@ -35,18 +35,15 @@ public sealed class NetsplitTracker
     /// Snapshots all online players' user@host for WHO-based auto-login,
     /// then marks them offline.
     /// </summary>
-    public void SnapshotOnlinePlayers(Dictionary<string, Player> players)
+    public void SnapshotOnlinePlayers(PlayerRepository players)
     {
         _prevOnline.Clear();
-        foreach (var (name, player) in players)
+        foreach (var player in players.OnlinePlayers.ToList())
         {
-            if (!player.Online) continue;
-
             var atIndex = player.UserHost.IndexOf('!');
             var userHost = atIndex >= 0 ? player.UserHost[(atIndex + 1)..] : player.UserHost;
-            _prevOnline[userHost] = name;
-            player.Online = false;
-            player.Nick = "";
+            _prevOnline[userHost] = player.Name;
+            players.SetOffline(player.Name);
         }
     }
 

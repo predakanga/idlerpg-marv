@@ -1,5 +1,6 @@
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Services;
 using Marv.Plugins.IdleRpg.Tests.Services;
 using Xunit;
 
@@ -16,83 +17,11 @@ public class GameStateTests
         _state = new GameState
         {
             Clock = new TestGameClock(),
+            Players = new PlayerRepository(),
             LevelCalc = levelCalc,
             ModLog = new ModifierLog(null),
             PrimNick = "IdleBot",
         };
-    }
-
-    [Fact]
-    public void FindUser_ReturnsName_WhenOnline()
-    {
-        _state.Players["Hero"] = new Player
-        {
-            Name = "Hero", Nick = "HeroNick", Online = true,
-        };
-
-        Assert.Equal("Hero", _state.FindUser("HeroNick"));
-    }
-
-    [Fact]
-    public void FindUser_ReturnsNull_WhenOffline()
-    {
-        _state.Players["Hero"] = new Player
-        {
-            Name = "Hero", Nick = "HeroNick", Online = false,
-        };
-
-        Assert.Null(_state.FindUser("HeroNick"));
-    }
-
-    [Fact]
-    public void FindUser_IsCaseInsensitive()
-    {
-        _state.Players["Hero"] = new Player
-        {
-            Name = "Hero", Nick = "HeroNick", Online = true,
-        };
-
-        Assert.Equal("Hero", _state.FindUser("heronick"));
-    }
-
-    [Fact]
-    public void FindUser_ReturnsNull_ForUnknownNick()
-    {
-        Assert.Null(_state.FindUser("Nobody"));
-    }
-
-    [Fact]
-    public void HasAccess_True_ForAdmin()
-    {
-        _state.Players["Admin"] = new Player
-        {
-            Name = "Admin", IsAdmin = true,
-        };
-
-        Assert.True(_state.HasAccess("Admin"));
-    }
-
-    [Fact]
-    public void HasAccess_False_ForNonAdmin()
-    {
-        _state.Players["Normal"] = new Player
-        {
-            Name = "Normal", IsAdmin = false,
-        };
-
-        Assert.False(_state.HasAccess("Normal"));
-    }
-
-    [Fact]
-    public void HasAccess_False_ForNull()
-    {
-        Assert.False(_state.HasAccess(null));
-    }
-
-    [Fact]
-    public void HasAccess_False_ForMissing()
-    {
-        Assert.False(_state.HasAccess("NonExistent"));
     }
 
     [Fact]
@@ -102,5 +31,4 @@ public class GameStateTests
         Assert.True(now > 1700000000);
         Assert.True(now < 2000000000);
     }
-
 }

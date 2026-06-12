@@ -24,9 +24,9 @@ public sealed class CombatEngine
     public async Task CollisionFight(string u, string opp, CancellationToken ct)
     {
         var outcome = ResolveCollisionFight(
-            u, opp, _state.Players[u], _state.Players[opp],
+            u, opp, _state.Players[u]!, _state.Players[opp]!,
             _state.PrimNick, _state.Rng);
-        ApplyCombatOutcome(outcome, _state.Players[outcome.Attacker],
+        ApplyCombatOutcome(outcome, _state.Players[outcome.Attacker]!,
             outcome.Defender != _state.PrimNick ? _state.Players[outcome.Defender] : null);
         await AnnounceCombatOutcome(outcome, "come upon", ct);
     }
@@ -34,19 +34,20 @@ public sealed class CombatEngine
     /// <summary>Challenge opponent: triggered on level-up or hourly for level 45+ players.</summary>
     public async Task ChallengeOpp(string u, CancellationToken ct)
     {
-        var playerU = _state.Players[u];
+        var playerU = _state.Players[u]!;
         if (playerU.Level < 25 && _state.Rng.Next(4) >= 1) return;
 
-        var opps = _state.Players.Keys.Where(k => _state.Players[k].Online && k != u).ToList();
+        var opps = _state.Players.OnlinePlayers.Where(p => p.Name != u).ToList();
         if (opps.Count == 0) return;
 
-        var opp = opps[_state.Rng.Next(opps.Count)];
+        var oppPlayer = opps[_state.Rng.Next(opps.Count)];
+        var opp = oppPlayer.Name;
         var isBotOpp = _state.Rng.Next(opps.Count + 1) < 1;
         if (isBotOpp) opp = _state.PrimNick;
 
         var outcome = ResolveChallengeOpp(
             u, opp, playerU, isBotOpp ? null : _state.Players[opp],
-            isBotOpp, _state.PrimNick, _state.Players, _state.Rng);
+            isBotOpp, _state.PrimNick, _state.Players.ToDictionary(), _state.Rng);
         ApplyCombatOutcome(outcome, playerU,
             !isBotOpp ? _state.Players[opp] : null);
         await AnnounceCombatOutcome(outcome, "challenged", ct);
@@ -56,7 +57,7 @@ public sealed class CombatEngine
     public async Task TeamBattle(CancellationToken ct)
     {
         var outcome = ResolveTeamBattle(
-            _state.Players.Values.Where(p => p.Online).ToList(),
+            _state.Players.OnlinePlayers.ToList(),
             _config.MapX, _config.MapY, _state.Rng);
         if (outcome is null) return;
         var tb = outcome.Value;
@@ -234,7 +235,7 @@ public sealed class CombatEngine
     {
         var u = outcome.Attacker;
         var opp = outcome.Defender;
-        var attacker = _state.Players.TryGetValue(u, out var ap) ? ap : null;
+        var attacker = _state.Players[u];
 
         if (outcome.AttackerWon)
         {
@@ -254,7 +255,7 @@ public sealed class CombatEngine
 
         if (outcome.Crit is { } crit)
         {
-            var defender = _state.Players.TryGetValue(crit.Target, out var dp) ? dp : null;
+            var defender = _state.Players[crit.Target];
             await _messenger.LogAndSendToChannel(
                 $"{u} has dealt {crit.Target} a Critical Strike! {DurationFormatter.Format(crit.Penalty)} is added to {crit.Target}'s clock.", ct);
             if (defender is not null)

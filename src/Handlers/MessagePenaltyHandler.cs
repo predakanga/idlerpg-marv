@@ -61,10 +61,9 @@ public sealed class MessagePenaltyHandler
 
     private async Task ApplyMessagePenalty(string nick, int messageLength, string penaltyType, CancellationToken ct)
     {
-        var username = _state.FindUser(nick);
-        if (username is null) return;
+        var player = _state.Players.FindByNick(nick);
+        if (player is null) return;
 
-        var player = _state.Players[username];
         var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Message, player.Level, messageLength);
         player.PenMesg += pen;
         player.Next += pen;
