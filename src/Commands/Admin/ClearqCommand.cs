@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the CLEARQ command.</summary>
+[HandlerGroup]
 public sealed class ClearqCommand
 {
     private readonly PlayerRepository _players;
@@ -20,6 +21,7 @@ public sealed class ClearqCommand
     }
 
     /// <summary>Executes the CLEARQ command.</summary>
+    [OnCommand("clearq", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

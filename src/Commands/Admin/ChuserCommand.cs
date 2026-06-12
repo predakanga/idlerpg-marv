@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the CHUSER command.</summary>
+[HandlerGroup]
 public sealed class ChuserCommand
 {
     private readonly PlayerRepository _players;
@@ -17,6 +18,7 @@ public sealed class ChuserCommand
     }
 
     /// <summary>Executes the CHUSER command.</summary>
+    [OnCommand("chuser", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

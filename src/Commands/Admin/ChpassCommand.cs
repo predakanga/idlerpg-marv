@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the CHPASS command.</summary>
+[HandlerGroup]
 public sealed class ChpassCommand
 {
     private readonly PlayerRepository _players;
@@ -20,6 +21,7 @@ public sealed class ChpassCommand
     }
 
     /// <summary>Executes the CHPASS command.</summary>
+    [OnCommand("chpass", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

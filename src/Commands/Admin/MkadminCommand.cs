@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the MKADMIN command.</summary>
+[HandlerGroup]
 public sealed class MkadminCommand
 {
     private readonly PlayerRepository _players;
@@ -19,6 +20,7 @@ public sealed class MkadminCommand
     }
 
     /// <summary>Executes the MKADMIN command.</summary>
+    [OnCommand("mkadmin", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

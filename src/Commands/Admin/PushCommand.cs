@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the PUSH command.</summary>
+[HandlerGroup]
 public sealed class PushCommand
 {
     private readonly PlayerRepository _players;
@@ -18,6 +19,7 @@ public sealed class PushCommand
     }
 
     /// <summary>Executes the PUSH command.</summary>
+    [OnCommand("push", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the DELOLD command.</summary>
+[HandlerGroup]
 public sealed class DeloldCommand
 {
     private readonly PlayerRepository _players;
@@ -19,6 +20,7 @@ public sealed class DeloldCommand
     }
 
     /// <summary>Executes the DELOLD command.</summary>
+    [OnCommand("delold", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

@@ -1,6 +1,7 @@
 using Marv.Core;
 using Marv.Core.Events;
 using Marv.Core.Platform;
+using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Services;
 using Microsoft.Extensions.Options;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.Options;
 namespace Marv.Plugins.IdleRpg.Events;
 
 /// <summary>Handles a nick change.</summary>
+[HandlerGroup]
 public sealed class NickChangeHandler
 {
     private readonly PlayerRepository _players;
@@ -29,6 +31,7 @@ public sealed class NickChangeHandler
     }
 
     /// <summary>Handles a nick change.</summary>
+    [OnEvent]
     public async Task Handle(NickChangedEvent evt, CancellationToken ct)
     {
         var oldNick = evt.OldNick;

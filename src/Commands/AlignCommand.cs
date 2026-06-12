@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the ALIGN command.</summary>
+[HandlerGroup]
 public sealed class AlignCommand
 {
     private readonly PlayerRepository _players;
@@ -18,6 +19,7 @@ public sealed class AlignCommand
     }
 
     /// <summary>Executes the ALIGN command.</summary>
+    [OnCommand("align", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

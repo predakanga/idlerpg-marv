@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the REGISTER command.</summary>
+[HandlerGroup]
 public sealed class RegisterCommand
 {
     private readonly PlayerRepository _players;
@@ -39,6 +40,7 @@ public sealed class RegisterCommand
     }
 
     /// <summary>Executes the REGISTER command.</summary>
+    [OnCommand("register", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

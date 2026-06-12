@@ -6,6 +6,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the STATUS command.</summary>
+[HandlerGroup]
 public sealed class StatusCommand
 {
     private readonly PlayerRepository _players;
@@ -21,6 +22,7 @@ public sealed class StatusCommand
     }
 
     /// <summary>Executes the STATUS command.</summary>
+    [OnCommand("status", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         if (!_config.StatusCmd)

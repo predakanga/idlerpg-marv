@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the TELEPORT command (stub, always "not eligible").</summary>
+[HandlerGroup]
 public sealed class TeleportCommand
 {
     private readonly PlayerRepository _players;
@@ -17,6 +18,7 @@ public sealed class TeleportCommand
     }
 
     /// <summary>Executes the TELEPORT command.</summary>
+    [OnCommand("teleport", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

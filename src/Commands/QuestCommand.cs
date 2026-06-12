@@ -6,6 +6,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the QUEST command (query, not admin).</summary>
+[HandlerGroup]
 public sealed class QuestCommand
 {
     private readonly QuestEngine _questEngine;
@@ -23,6 +24,7 @@ public sealed class QuestCommand
     }
 
     /// <summary>Executes the QUEST command.</summary>
+    [OnCommand("quest", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

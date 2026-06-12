@@ -1,6 +1,7 @@
 using Marv.Core;
 using Marv.Core.Events;
 using Marv.Core.Platform;
+using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Services;
 using Microsoft.Extensions.Options;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.Options;
 namespace Marv.Plugins.IdleRpg.Events;
 
 /// <summary>Handles a user quitting IRC.</summary>
+[HandlerGroup]
 public sealed class QuitHandler
 {
     private readonly PlayerRepository _players;
@@ -35,6 +37,7 @@ public sealed class QuitHandler
     }
 
     /// <summary>Handles a user quitting IRC.</summary>
+    [OnEvent]
     public async Task Handle(UserQuitEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;

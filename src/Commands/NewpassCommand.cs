@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the NEWPASS command.</summary>
+[HandlerGroup]
 public sealed class NewpassCommand
 {
     private readonly PlayerRepository _players;
@@ -20,6 +21,7 @@ public sealed class NewpassCommand
     }
 
     /// <summary>Executes the NEWPASS command.</summary>
+    [OnCommand("newpass", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

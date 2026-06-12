@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the PIT command (force two players to fight).</summary>
+[HandlerGroup]
 public sealed class PitCommand
 {
     private readonly PlayerRepository _players;
@@ -20,6 +21,7 @@ public sealed class PitCommand
     }
 
     /// <summary>Executes the PIT command.</summary>
+    [OnCommand("pit", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

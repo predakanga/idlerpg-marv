@@ -1,11 +1,13 @@
 using Marv.Core.Events;
 using Marv.Core.Platform;
+using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Events;
 
 /// <summary>Handles a user parting the game channel.</summary>
+[HandlerGroup]
 public sealed class PartHandler
 {
     private readonly PlayerRepository _players;
@@ -25,6 +27,7 @@ public sealed class PartHandler
     }
 
     /// <summary>Handles a user parting the game channel.</summary>
+    [OnEvent]
     public async Task Handle(UserPartedEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;

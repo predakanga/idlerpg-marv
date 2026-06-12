@@ -1,5 +1,6 @@
 using Marv.Core.Events;
 using Marv.Core.Platform;
+using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Core.Protocol;
 using Marv.Plugins.IdleRpg.Services;
@@ -7,6 +8,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Events;
 
 /// <summary>Handles a user joining the game channel.</summary>
+[HandlerGroup]
 public sealed class JoinHandler
 {
     private readonly PlayerRepository _players;
@@ -32,6 +34,7 @@ public sealed class JoinHandler
     }
 
     /// <summary>Handles a user joining the game channel.</summary>
+    [OnEvent]
     public async Task Handle(UserJoinedEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;

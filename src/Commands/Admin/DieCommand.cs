@@ -7,6 +7,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the DIE command.</summary>
+[HandlerGroup]
 public sealed class DieCommand
 {
     private readonly PlayerRepository _players;
@@ -24,6 +25,7 @@ public sealed class DieCommand
     }
 
     /// <summary>Executes the DIE command.</summary>
+    [OnCommand("die", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

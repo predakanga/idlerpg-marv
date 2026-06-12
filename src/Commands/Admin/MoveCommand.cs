@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the MOVE command.</summary>
+[HandlerGroup]
 public sealed class MoveCommand
 {
     private readonly PlayerRepository _players;
@@ -17,6 +18,7 @@ public sealed class MoveCommand
     }
 
     /// <summary>Executes the MOVE command.</summary>
+    [OnCommand("move", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

@@ -6,6 +6,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the INFO command.</summary>
+[HandlerGroup]
 public sealed class InfoCommand
 {
     private readonly PlayerRepository _players;
@@ -23,6 +24,7 @@ public sealed class InfoCommand
     }
 
     /// <summary>Executes the INFO command.</summary>
+    [OnCommand("info", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

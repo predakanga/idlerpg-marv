@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the SILENT command.</summary>
+[HandlerGroup]
 public sealed class SilentCommand
 {
     private readonly PlayerRepository _players;
@@ -20,6 +21,7 @@ public sealed class SilentCommand
     }
 
     /// <summary>Executes the SILENT command.</summary>
+    [OnCommand("silent", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

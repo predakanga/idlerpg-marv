@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the DELADMIN command.</summary>
+[HandlerGroup]
 public sealed class DeladminCommand
 {
     private readonly PlayerRepository _players;
@@ -19,6 +20,7 @@ public sealed class DeladminCommand
     }
 
     /// <summary>Executes the DELADMIN command.</summary>
+    [OnCommand("deladmin", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

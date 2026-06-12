@@ -1,11 +1,13 @@
 using Marv.Core.Events;
 using Marv.Core.Platform;
+using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Events;
 
 /// <summary>Handles a user being kicked from the channel.</summary>
+[HandlerGroup]
 public sealed class KickHandler
 {
     private readonly PlayerRepository _players;
@@ -25,6 +27,7 @@ public sealed class KickHandler
     }
 
     /// <summary>Handles a user being kicked from the channel.</summary>
+    [OnEvent]
     public async Task Handle(UserKickedEvent evt, CancellationToken ct)
     {
         var nick = evt.Kicked.Nick;

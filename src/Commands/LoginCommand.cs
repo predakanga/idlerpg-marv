@@ -7,6 +7,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the LOGIN command.</summary>
+[HandlerGroup]
 public sealed class LoginCommand
 {
     private readonly PlayerRepository _players;
@@ -30,6 +31,7 @@ public sealed class LoginCommand
     }
 
     /// <summary>Executes the LOGIN command.</summary>
+    [OnCommand("login", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

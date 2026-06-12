@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the FIGHT command (stub, always "not eligible").</summary>
+[HandlerGroup]
 public sealed class FightCommand
 {
     private readonly PlayerRepository _players;
@@ -17,6 +18,7 @@ public sealed class FightCommand
     }
 
     /// <summary>Executes the FIGHT command.</summary>
+    [OnCommand("fight", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

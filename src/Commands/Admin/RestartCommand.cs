@@ -7,6 +7,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the RESTART command.</summary>
+[HandlerGroup]
 public sealed class RestartCommand
 {
     private readonly PlayerRepository _players;
@@ -24,6 +25,7 @@ public sealed class RestartCommand
     }
 
     /// <summary>Executes the RESTART command.</summary>
+    [OnCommand("restart", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

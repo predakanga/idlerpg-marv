@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the LOGOUT command.</summary>
+[HandlerGroup]
 public sealed class LogoutCommand
 {
     private readonly PlayerRepository _players;
@@ -22,6 +23,7 @@ public sealed class LogoutCommand
     }
 
     /// <summary>Executes the LOGOUT command.</summary>
+    [OnCommand("logout", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

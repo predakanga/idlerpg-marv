@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the REHASH command.</summary>
+[HandlerGroup]
 public sealed class RehashCommand
 {
     private readonly PlayerRepository _players;
@@ -22,6 +23,7 @@ public sealed class RehashCommand
     }
 
     /// <summary>Executes the REHASH command.</summary>
+    [OnCommand("rehash", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

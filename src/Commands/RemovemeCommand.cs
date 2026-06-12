@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the REMOVEME command.</summary>
+[HandlerGroup]
 public sealed class RemovemeCommand
 {
     private readonly PlayerRepository _players;
@@ -17,6 +18,7 @@ public sealed class RemovemeCommand
     }
 
     /// <summary>Executes the REMOVEME command.</summary>
+    [OnCommand("removeme", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

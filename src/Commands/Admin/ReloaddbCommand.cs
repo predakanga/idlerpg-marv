@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the RELOADDB command.</summary>
+[HandlerGroup]
 public sealed class ReloaddbCommand
 {
     private readonly PlayerRepository _players;
@@ -22,6 +23,7 @@ public sealed class ReloaddbCommand
     }
 
     /// <summary>Executes the RELOADDB command.</summary>
+    [OnCommand("reloaddb", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

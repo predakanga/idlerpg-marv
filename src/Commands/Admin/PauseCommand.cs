@@ -4,6 +4,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the PAUSE command.</summary>
+[HandlerGroup]
 public sealed class PauseCommand
 {
     private readonly PlayerRepository _players;
@@ -19,6 +20,7 @@ public sealed class PauseCommand
     }
 
     /// <summary>Executes the PAUSE command.</summary>
+    [OnCommand("pause", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

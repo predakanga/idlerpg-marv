@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands;
 
 /// <summary>Handles the WHOAMI command.</summary>
+[HandlerGroup]
 public sealed class WhoamiCommand
 {
     private readonly PlayerRepository _players;
@@ -18,6 +19,7 @@ public sealed class WhoamiCommand
     }
 
     /// <summary>Executes the WHOAMI command.</summary>
+    [OnCommand("whoami", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;

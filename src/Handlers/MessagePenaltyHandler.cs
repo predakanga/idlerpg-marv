@@ -1,5 +1,6 @@
 using Marv.Core.Events;
 using Marv.Core.Platform;
+using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Services;
 
@@ -9,6 +10,7 @@ namespace Marv.Plugins.IdleRpg.Handlers;
 /// Penalizes online players who speak in the game channel (PRIVMSG or NOTICE).
 /// Also handles advertisement-ban for URLs posted within 90s of joining.
 /// </summary>
+[HandlerGroup]
 public sealed class MessagePenaltyHandler
 {
     private readonly PlayerRepository _players;
@@ -30,6 +32,7 @@ public sealed class MessagePenaltyHandler
     }
 
     /// <summary>Handles a channel PRIVMSG.</summary>
+    [OnEvent]
     public async Task HandleChannelMessage(MessageEvent evt, CancellationToken ct)
     {
         if (evt.IsDirect) return;
@@ -54,6 +57,7 @@ public sealed class MessagePenaltyHandler
     }
 
     /// <summary>Handles a channel NOTICE.</summary>
+    [OnEvent]
     public async Task HandleChannelNotice(NoticeEvent evt, CancellationToken ct)
     {
         if (evt.IsDirect) return;

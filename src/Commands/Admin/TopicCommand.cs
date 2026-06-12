@@ -5,6 +5,7 @@ using Marv.Plugins.IdleRpg.Services;
 namespace Marv.Plugins.IdleRpg.Commands.Admin;
 
 /// <summary>Handles the TOPIC command.</summary>
+[HandlerGroup]
 public sealed class TopicCommand
 {
     private readonly PlayerRepository _players;
@@ -22,6 +23,7 @@ public sealed class TopicCommand
     }
 
     /// <summary>Executes the TOPIC command.</summary>
+    [OnCommand("topic", Prefix = "", DirectOnly = true)]
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
