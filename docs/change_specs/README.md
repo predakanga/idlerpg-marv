@@ -63,7 +63,7 @@ See also [architecture.md](../architecture.md) for the current architecture.
 | [CS-30](CS-30_split_player_commands.md) | Split `PlayerCommandHandlers` | Medium | **Done** | CS-20, CS-21, CS-23 |
 | [CS-31](CS-31_split_admin_commands.md) | Split `AdminCommandHandlers` | Medium | **Done** | CS-20, CS-21, CS-23, CS-24 |
 | [CS-32](CS-32_split_channel_event_handlers.md) | Split `ChannelEventHandlers` | Low | **Done** | CS-22 |
-| [CS-33](CS-33_plugin_command_registry.md) | DI + handler groups | Low | Open | CS-30, CS-31, CS-32; Marv v0.6.0 |
+| [CS-33](CS-33_plugin_command_registry.md) | DI + handler groups | Low | **Done** | CS-30, CS-31, CS-32; Marv v0.6.0 |
 | [CS-34](CS-34_dissolve_gamestate.md) | Dissolve `GameState` | Medium | **Done** | CS-19, CS-20, CS-22, CS-23, CS-25 |
 
 ### Dependency graph (CS-19 – CS-34)

@@ -1,5 +1,6 @@
 # CS-33: Replace boilerplate wiring with DI and handler groups
 
+**Status:** Done
 **Severity:** Low
 **Category:** Refactoring — boilerplate reduction
 **Dependencies:** CS-30 (split player commands), CS-31 (split admin

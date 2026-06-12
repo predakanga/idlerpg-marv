@@ -233,3 +233,13 @@ Present your findings in docs/perl-audit-2.md.
 **Date:** 2026-06-13
 **Prompt:**
 Okay, I've released Marv 0.6.0 with support for scoped services. Please update the codebase to use it, then update CS-33 as we've discussed, using scoped services. Only update the spec for CS-33, don't start implementing it.
+
+## Simplify CS-33 ConfigureServices for IOptions
+**Date:** 2026-06-13
+**Prompt:**
+Still looking at CS-33, there seems to be quite a bit of unneeded complexity in ConfigureServices. For instance, TsvPlayerStore and TsvItemStore could be changed to accept IOptions [...] On the other hand, the registration of MapItemManager could be dramatically simplified by just documenting that IItemStore.Load must return [] if its backing store does not exist.
+
+## Implement CS-33: DI + handler groups
+**Date:** 2026-06-13
+**Prompt:**
+Okay, you can start implementing it now
