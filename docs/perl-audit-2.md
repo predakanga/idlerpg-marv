@@ -35,7 +35,8 @@ The port is **substantially complete**. All core game formulas, commands,
 events, persistence formats, and data models are correctly implemented.
 The main findings are:
 
-- **5 missing IRC/infrastructure features** (most are framework concerns)
+- **4 missing IRC/infrastructure features** (all IRC services integration)
+- **3 already-resolved features** (via Marv v0.5.0 upgrade, CS-15/16/17)
 - **10 behavioral discrepancies** (mostly minor output format differences)
 - **5 Perl integer-division bugs** that the C# port fixes (intentionally or not)
 - **4 intentional improvements** over the original
@@ -46,14 +47,21 @@ The main findings are:
 
 | # | Feature | Perl Location | Severity | Notes |
 |---|---------|--------------|----------|-------|
-| 1 | CTCP VERSION response | line 430–433 | Low | No `\1VERSION\1` reply. Cosmetic — most IRC clients don't care. |
-| 2 | `botident` (NickServ IDENTIFY on connect) | line 376 | Medium | No way to identify the bot to IRC services. |
-| 3 | `botmodes` (user modes after connect, e.g. `+i`) | line 376 | Low | No user-mode setting on 001. |
-| 4 | `botopcmd` (raw IRC command on channel join) | line 309–310 | Medium | No ChanServ OP or equivalent. |
-| 5 | `botghostcmd` (NickServ GHOST before nick reclaim) | line 1320 | Medium | C# only does `ChangeNickAsync`; cannot recover nick from NickServ. |
+| 1 | `botident` (NickServ IDENTIFY on connect) | line 376 | Medium | No way to identify the bot to IRC services. |
+| 2 | `botmodes` (user modes after connect, e.g. `+i`) | line 376 | Low | No user-mode setting on 001. |
+| 3 | `botopcmd` (raw IRC command on channel join) | line 309–310 | Medium | No ChanServ OP or equivalent. |
+| 4 | `botghostcmd` (NickServ GHOST before nick reclaim) | line 1320 | Medium | C# only does `ChangeNickAsync`; cannot recover nick from NickServ. |
 
-Items 2–5 could be addressed with a single "IRC services integration" config
-block. Item 1 would need a CTCP handler in the Marv framework or plugin.
+Items 1–4 could be addressed with a single "IRC services integration" config
+block.
+
+### Already Resolved
+
+| Feature | Resolution |
+|---------|------------|
+| CTCP VERSION response (line 430–433) | Marv v0.5.0 `CtcpVersionResponse` config property (CS-15). |
+| Byte counters (`$outbytes`/`$inbytes`) | Marv v0.5.0 `IBotStatistics.BytesSent`/`BytesReceived`, used in `InfoCommand.cs` (CS-17). |
+| Message queue (`@queue`/`$freemessages`) | Marv v0.5.0 `IBot.OutboundQueueCount` + `ClearOutboundQueueAsync`, used in `InfoCommand.cs` and `ClearqCommand.cs` (CS-16/CS-17). |
 
 ### Intentionally Omitted
 
@@ -62,8 +70,6 @@ block. Item 1 would need a CTCP handler in the Marv framework or plugin.
 | `phonehome` (HTTP telemetry to `jotun.ultrazone.org`) | Third-party telemetry, not game logic. |
 | First-run interactive admin wizard (lines 146–191) | Not suitable for a framework plugin. Operators use REGISTER + MKADMIN. |
 | `daemonize()` | Framework/OS concern. |
-| Byte counters (`$outbytes`/`$inbytes`) | IRC-layer stats not available to plugins. |
-| Message queue / `$freemessages` rate limiter | Marv framework should handle IRC flood protection. |
 
 ---
 
@@ -151,8 +157,8 @@ All game-state variables have C# equivalents:
 | `$pausemode` / `$silentmode` | `IdleRpgConfig.PauseMode` / `.SilentMode` |
 | `@bans` | `ChannelTracker._bans` |
 
-Missing: `$outbytes`/`$inbytes` (IRC-layer stats), `@queue`/`$freemessages`
-(message rate limiting — framework concern).
+Resolved via Marv v0.5.0: `$outbytes`/`$inbytes` → `IBotStatistics.BytesSent`/`BytesReceived`,
+`@queue`/`$freemessages` → `IBot.OutboundQueueCount` + `ClearOutboundQueueAsync`.
 
 #### Main Loop (lines 235–274)
 
