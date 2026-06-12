@@ -228,3 +228,8 @@ We've just finished a large refactor of this project and I want to make sure tha
 You can use subagents for this, but configure them with a weaker model as this should be a pretty simple task.
 Note that much of the IRC connection code is actually implemented in Marv in @lib/ - we don't need to worry about that code.
 Present your findings in docs/perl-audit-2.md.
+
+## Update Marv to v0.6.0 and revise CS-33 for scoped DI + handler groups
+**Date:** 2026-06-13
+**Prompt:**
+Okay, I've released Marv 0.6.0 with support for scoped services. Please update the codebase to use it, then update CS-33 as we've discussed, using scoped services. Only update the spec for CS-33, don't start implementing it.

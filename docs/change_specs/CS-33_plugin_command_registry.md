@@ -1,99 +1,340 @@
-# CS-33: Simplify `IdleRpgPlugin` with a command registry
+# CS-33: Replace boilerplate wiring with DI and handler groups
 
 **Severity:** Low
 **Category:** Refactoring — boilerplate reduction
 **Dependencies:** CS-30 (split player commands), CS-31 (split admin
-commands), CS-32 (split event handlers)
+commands), CS-32 (split event handlers); Marv v0.6.0 (scoped DI services)
 
 ## Problem
 
-`IdleRpgPlugin` (308 lines) is almost entirely boilerplate — 40+ one-liner
-methods that each delegate to a handler class. Each method follows the
-identical pattern:
+`IdleRpgPlugin` (~400 lines) is almost entirely boilerplate:
 
-```csharp
-[OnCommand("name", Prefix = "", DirectOnly = true)]
-public Task OnName(CommandContext ctx, CancellationToken ct) =>
-    _handler.Execute(ctx, ct);
-```
+1. **35 private fields** — one per command/event handler class.
+2. **A ~90-line constructor** that manually instantiates every service,
+   engine, command, and event handler, threading dependencies by hand.
+3. **35 one-liner `[OnCommand]` methods** that each delegate to a handler.
+4. **7 one-liner `[OnEvent]` methods** that each delegate to a handler.
 
-After CS-30 and CS-31, there are 35 command classes. The plugin must wire
-each one, but the wiring is pure ceremony.
+The only real logic in the plugin is the 6-line `OnGameTick` method.
 
 ## Approach
 
-Marv's `[OnCommand]` attribute system requires concrete methods decorated
-with the attribute — commands cannot be registered dynamically at runtime.
-Therefore, reflection-based auto-discovery is not applicable.
+Marv v0.6.0 introduced connection-scoped DI services. Combined with the
+existing `[HandlerGroup]` auto-discovery system, this eliminates all the
+boilerplate:
 
-Instead, use a **`CommandRegistry`** dictionary to centralize the mapping
-from command name to handler, even though the `[OnCommand]` methods must
-still exist. This reduces the constructor from building and storing 35
-individual fields to populating a single dictionary.
+- **`[HandlerGroup]`**: Marv scans the plugin assembly for classes marked
+  `[HandlerGroup]` and creates them via `IPluginActivator` (which uses
+  `ActivatorUtilities.CreateInstance` — full DI). It then scans them for
+  `[OnCommand]`, `[OnEvent]`, `[OnInterval]`, etc. attributes and wires
+  them into the dispatch tables automatically.
 
-### Alternative: keep hard-coded
+- **`ConfigureServices`**: Plugins can define a `public static void
+  ConfigureServices(IServiceCollection services)` method, called during
+  startup before the DI container is built, to register their own services.
 
-If the registry adds indirection without meaningful benefit (all methods
-are still one-liners), this spec can be **deprioritized or skipped**. The
-per-command split in CS-30/CS-31 already delivers the main readability
-win. The plugin's boilerplate is repetitive but not confusing.
+- **Scoped vs singleton**: Marv v0.6.0 creates a new `IServiceScope` per
+  connection cycle. Services registered as scoped get fresh instances each
+  reconnect; singletons persist. `IBot`, `IServerInfo`, and
+  `IPluginActivator` are now scoped by default.
 
-## Required changes (if proceeding)
+### Result
 
-### New files
+Each command class becomes a `[HandlerGroup]` with `[OnCommand]` directly
+on its `Execute` method. Each event handler class becomes a
+`[HandlerGroup]` with `[OnEvent]` on its `Handle` method. The DI container
+resolves all constructor parameters. `IdleRpgPlugin` shrinks to
+`ConfigureServices` + `OnGameTick` + any one-off wiring.
 
-#### `src/CommandRegistry.cs`
+## Service lifetime classification
 
-```csharp
-public sealed class CommandRegistry
-{
-    private readonly Dictionary<string, Func<CommandContext, CancellationToken, Task>> _commands = new();
+### Singleton (application-scoped, persist across reconnects)
 
-    public void Register(string name, Func<CommandContext, CancellationToken, Task> handler);
-    public Task Execute(string name, CommandContext ctx, CancellationToken ct);
-}
-```
+These are stateless or hold persistent game data that survives reconnects:
+
+| Service | Rationale |
+|---------|-----------|
+| `PlayerRepository` | Persistent game data; online flags cleared on reconnect via `NetsplitTracker.SnapshotOnlinePlayers` |
+| `TsvPlayerStore` / `TsvItemStore` (as `IPlayerStore` / `IItemStore`) | Stateless file I/O |
+| `PasswordService` | Stateless |
+| `LevelCalculator` | Pure, stateless |
+| `PenaltyCalculator` | Pure, stateless |
+| `MapItemManager` | Persistent game data |
+| `ModifierLog` | Append-only file logger |
+| `EventTextLoader` results | Read-once data — register the loaded `EventTexts` struct |
+| `Random` | No connection-scoped state |
+| `IdleRpgConfig` | Mutable shared config; `RehashCommand` updates via `CopyFrom` |
+| `IOptionsMonitor<IdleRpgConfig>` | Already available from Marv's config registration |
+
+### Scoped (connection-scoped, fresh each reconnect)
+
+These hold state that becomes invalid after a disconnect:
+
+| Service | Rationale |
+|---------|-----------|
+| `ChannelTracker` | Tracks who is currently on the channel; stale after reconnect |
+| `NetsplitTracker` | Tracks split state and pre-disconnect snapshot for auto-login |
+| `GameClock` | Tick counters (`_lastTime`, `_rpReport`) must reset each connection |
+| `QuestEngine` | Owns `Quest` state; quest should restart on reconnect |
+| `EventEngine` | Stateless currently, but depends on scoped services; keep scoped for consistency |
+| `CombatEngine` | Depends on `IBot` (scoped); must be scoped |
+| `MovementEngine` | Depends on `CombatEngine` and `EventEngine` (scoped) |
+| `ChannelMessenger` (as `IChannelMessenger`) | Depends on `IBot` (scoped) |
+| `SystemGameClock` (as `IGameClock`) | Stateless, but cheap; scoped avoids lifetime mismatch |
+
+**Rule of thumb**: anything that injects `IBot` (scoped) or tracks
+connection state must itself be scoped. Anything stateless or holding
+persistent game data can be singleton.
+
+## Required changes
 
 ### `src/IdleRpgPlugin.cs`
 
-Constructor:
-1. Build all command instances.
-2. Register each in the `CommandRegistry`:
-   ```csharp
-   _commands.Register("register", _registerCmd.Execute);
-   _commands.Register("login", _loginCmd.Execute);
-   // ...
-   ```
+Add a static `ConfigureServices` method to register all game services:
 
-Each `[OnCommand]` method delegates to the registry:
 ```csharp
-[OnCommand("register", Prefix = "", DirectOnly = true)]
-public Task OnRegister(CommandContext ctx, CancellationToken ct) =>
-    _commands.Execute("register", ctx, ct);
+public static void ConfigureServices(IServiceCollection services)
+{
+    // Singletons — persistent game state and stateless services
+    services.AddSingleton<PlayerRepository>(sp =>
+    {
+        var config = sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value;
+        var store = sp.GetRequiredService<IPlayerStore>();
+        var players = File.Exists(config.DbFile) ? store.Load() : [];
+        return new PlayerRepository(players);
+    });
+    services.AddSingleton<IPlayerStore, TsvPlayerStore>(sp =>
+        new TsvPlayerStore(sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value.DbFile));
+    services.AddSingleton<IItemStore, TsvItemStore>(sp =>
+        new TsvItemStore(sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value.ItemDbFile));
+    services.AddSingleton<MapItemManager>(sp =>
+    {
+        var config = sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value;
+        var store = sp.GetRequiredService<IItemStore>();
+        var clock = sp.GetRequiredService<IGameClock>();
+        return new MapItemManager(
+            File.Exists(config.ItemDbFile) ? store.Load(clock.Now) : null);
+    });
+    services.AddSingleton<PasswordService>();
+    services.AddSingleton<LevelCalculator>(sp =>
+    {
+        var c = sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value;
+        return new LevelCalculator(c.RpBase, c.RpStep, c.RpPenStep);
+    });
+    services.AddSingleton<PenaltyCalculator>(sp =>
+    {
+        var c = sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value;
+        return new PenaltyCalculator(
+            sp.GetRequiredService<LevelCalculator>(), c.RpBase, c.LimitPen);
+    });
+    services.AddSingleton<ModifierLog>(sp =>
+        new ModifierLog(sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value.ModsFile));
+    services.AddSingleton(sp =>
+        EventTextLoader.Load(sp.GetRequiredService<IOptions<IdleRpgConfig>>().Value.EventsFile));
+    services.AddSingleton<Random>();
+
+    // Scoped — connection-scoped services
+    services.AddScoped<IGameClock, SystemGameClock>();
+    services.AddScoped<ChannelTracker>();
+    services.AddScoped<NetsplitTracker>();
+    services.AddScoped<IChannelMessenger, ChannelMessenger>();
+    services.AddScoped<GameClock>();
+    services.AddScoped<QuestEngine>();
+    services.AddScoped<EventEngine>();
+    services.AddScoped<CombatEngine>();
+    services.AddScoped<MovementEngine>();
+}
 ```
 
-This doesn't eliminate the methods (Marv requires them), but it:
-- Replaces 35 private fields with one `CommandRegistry`.
-- Makes the command→handler mapping scannable in one place.
-- Allows future addition of cross-cutting concerns (logging, error
-  handling) in the registry's `Execute` method.
+The plugin class itself shrinks to:
 
-### Event handler wiring
+```csharp
+public class IdleRpgPlugin : MarvPlugin
+{
+    private readonly GameClock _gameClock;
+    private readonly QuitHandler _quitHandler;
+    private readonly NetsplitTracker _netsplitTracker;
+    private readonly PlayerRepository _players;
 
-Event handlers (`[OnEvent]` methods) stay as direct delegates — there
-are only 7 of them and they have different signatures
-(`UserJoinedEvent`, `UserQuitEvent`, etc.), so a generic registry doesn't
-help.
+    public IdleRpgPlugin(
+        IBot bot,
+        IPluginActivator activator,
+        ILoggerFactory loggerFactory,
+        GameClock gameClock,
+        // QuitHandler needed for CheckSplits() in OnGameTick
+        QuitHandler quitHandler,
+        NetsplitTracker netsplitTracker,
+        PlayerRepository players)
+        : base(bot, activator, loggerFactory)
+    {
+        _gameClock = gameClock;
+        _quitHandler = quitHandler;
+        _netsplitTracker = netsplitTracker;
+        _players = players;
 
-The `[OnInterval]` tick method stays as-is.
+        // Snapshot players that were online in the previous session
+        _netsplitTracker.SnapshotOnlinePlayers(_players);
+    }
+
+    [OnInterval(Seconds = 3)]
+    public async Task OnGameTick(CancellationToken ct)
+    {
+        _quitHandler.CheckSplits();
+        await _gameClock.Tick(ct);
+    }
+}
+```
+
+### Command classes → handler groups
+
+Each command class gains `[HandlerGroup]` on the class and `[OnCommand]`
+on its `Execute` method. Example for `LoginCommand`:
+
+```csharp
+[HandlerGroup]
+public sealed class LoginCommand
+{
+    // ... existing fields and constructor (unchanged) ...
+
+    [OnCommand("login", Prefix = "", DirectOnly = true)]
+    public async Task Execute(CommandContext ctx, CancellationToken ct)
+    {
+        // ... existing implementation (unchanged) ...
+    }
+}
+```
+
+All 35 command classes follow this pattern. No changes to method bodies.
+
+### Event handler classes → handler groups
+
+Each event handler class gains `[HandlerGroup]` and `[OnEvent]` on its
+`Handle` method:
+
+```csharp
+[HandlerGroup]
+public sealed class JoinHandler
+{
+    // ... existing fields and constructor (unchanged) ...
+
+    [OnEvent]
+    public async Task Handle(UserJoinedEvent evt, CancellationToken ct)
+    {
+        // ... existing implementation (unchanged) ...
+    }
+}
+```
+
+The `MessagePenaltyHandler` has two `[OnEvent]` methods (one for
+`MessageEvent`, one for `NoticeEvent`) — both get the attribute.
+
+### Special cases requiring refactoring
+
+#### `RegisterCommand` — `string botNick` parameter
+
+Currently takes a raw `string botNick` which is not DI-injectable. Change
+to inject `IOptions<MarvConfiguration>` and read `.Value.Nick`:
+
+```csharp
+public RegisterCommand(
+    PlayerRepository players,
+    IGameClock clock,
+    Random rng,
+    IOptions<MarvConfiguration> marvConfig,   // was: string botNick
+    IdleRpgConfig config,
+    IBot bot,
+    PasswordService passwords,
+    IChannelMessenger messenger,
+    ChannelTracker channelTracker)
+```
+
+Same change for `QuitHandler`, `NickChangeHandler`, `CombatEngine`, and
+`GameClock` — all take `string botNick`.
+
+#### `RegisterCommand` — rate limiter reset
+
+Currently the plugin wires `GameClock.OnTickStarted = _registerCommand.ResetLastReg`.
+With handler groups, `RegisterCommand` is created by the DI container, not
+the plugin. Two options:
+
+1. **Inject `RegisterCommand` into `GameClock`** and call `ResetLastReg()`
+   directly in `Tick()`. This creates a dependency cycle
+   (`GameClock` → `RegisterCommand` → ... → `GameClock`?). Avoid.
+
+2. **Use an event or shared flag**: introduce a simple `TickState` scoped
+   service with a `ResetPerTick()` method, or just have `RegisterCommand`
+   check the clock time itself (comparing `_clock.Now` against the last
+   registration time, with a 1-tick cooldown). This is simpler and removes
+   the callback entirely.
+
+Recommended: option 2 — `RegisterCommand` self-manages its rate limit
+using the clock.
+
+#### `RehashCommand` — `Action? onRehash` callback
+
+Currently takes an `Action` that calls `_config.CopyFrom(_configMonitor.CurrentValue)`.
+Change to inject `IOptionsMonitor<IdleRpgConfig>` and `IdleRpgConfig`
+directly, and perform the copy in `Execute`:
+
+```csharp
+public RehashCommand(
+    PlayerRepository players,
+    IChannelMessenger messenger,
+    IdleRpgConfig config,
+    IOptionsMonitor<IdleRpgConfig> configMonitor)
+```
+
+#### `InfoCommand` — `RegisterCommand` dependency
+
+Currently injects `RegisterCommand` to access registration count.
+Extract the stat into the `PlayerRepository` or a shared counter service
+so both classes can access it without a direct dependency.
+
+#### `QuitHandler.CheckSplits()` — called from plugin tick
+
+`CheckSplits()` is called from `OnGameTick`, which lives in the plugin.
+The plugin must still inject `QuitHandler` for this. Alternatively, move
+`CheckSplits` into `GameClock.Tick()` since `GameClock` can inject
+`NetsplitTracker` and `PenaltyCalculator` directly.
+
+#### `NetsplitTracker.SnapshotOnlinePlayers` — called in plugin constructor
+
+This reconnect-boundary logic (snapshot online players, mark offline) must
+still run when the scoped services are created. The plugin constructor is
+the right place, since it runs once per connection scope. The plugin
+injects `NetsplitTracker` and `PlayerRepository` for this.
+
+### `IdleRpgConfig` injection pattern
+
+Most classes currently take `IdleRpgConfig` as a direct object reference.
+Since the plugin registers the mutable config object as a singleton, DI
+will inject the same instance everywhere. This preserves the current
+`CopyFrom`-based rehash behavior. A future improvement could switch to
+`IOptionsMonitor<IdleRpgConfig>` throughout, but that's out of scope.
 
 ### Tests
 
-- No new tests needed — the registry is a thin dispatch layer.
-- Existing integration tests verify that commands reach their handlers.
+- No new test files needed.
+- Existing tests use `PluginTestHarness` which manages its own DI
+  container. Tests that instantiate command/handler classes directly
+  continue to work — `[HandlerGroup]` is just a marker attribute.
+- Tests that use `PluginTestHarness` to test the full plugin may need
+  updated service registrations if the harness doesn't call
+  `ConfigureServices`.
 
-## Decision point
+## Files changed
 
-This spec is **optional**. If the team prefers explicit wiring (one field
-per command, one delegate per method) for its debuggability, skip this
-spec. The plugin will be longer but fully explicit.
+| File | Change |
+|------|--------|
+| `src/IdleRpgPlugin.cs` | Remove all fields, boilerplate methods; add `ConfigureServices`; keep `OnGameTick` |
+| `src/Commands/*.cs` (11 files) | Add `[HandlerGroup]` + `[OnCommand]` on `Execute` |
+| `src/Commands/Admin/*.cs` (24 files) | Add `[HandlerGroup]` + `[OnCommand]` on `Execute` |
+| `src/Events/*.cs` (5 files) | Add `[HandlerGroup]` + `[OnEvent]` on `Handle` |
+| `src/Handlers/MessagePenaltyHandler.cs` | Add `[HandlerGroup]` + `[OnEvent]` on both methods |
+| `src/Commands/RegisterCommand.cs` | Replace `string botNick` with `IOptions<MarvConfiguration>`; self-manage rate limit |
+| `src/Commands/Admin/RehashCommand.cs` | Replace `Action? onRehash` with `IOptionsMonitor<IdleRpgConfig>` |
+| `src/Commands/InfoCommand.cs` | Remove `RegisterCommand` dependency; use shared stat |
+| `src/Events/QuitHandler.cs` | Replace `string botNick` with `IOptions<MarvConfiguration>` |
+| `src/Events/NickChangeHandler.cs` | Replace `string botNick` with `IOptions<MarvConfiguration>` |
+| `src/Engine/CombatEngine.cs` | Replace `string botNick` with `IOptions<MarvConfiguration>` |
+| `src/Engine/GameClock.cs` | Replace `string botNick` with `IOptions<MarvConfiguration>`; remove `OnTickStarted` callback |
