@@ -6,13 +6,13 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the MOVE command.</summary>
 public sealed class MoveCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public MoveCommand(GameState state, IChannelMessenger messenger)
+    public MoveCommand(PlayerRepository players, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
     }
 
@@ -20,7 +20,7 @@ public sealed class MoveCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
@@ -34,7 +34,7 @@ public sealed class MoveCommand
             return;
         }
 
-        if (_state.Players[ctx.Args[0]] is not { } player)
+        if (_players[ctx.Args[0]] is not { } player)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;

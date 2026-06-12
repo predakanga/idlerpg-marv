@@ -1,3 +1,4 @@
+using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Services;
 
@@ -8,14 +9,20 @@ namespace Marv.Plugins.IdleRpg.Engine;
 /// </summary>
 public sealed class CombatEngine
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IBot _bot;
+    private readonly Random _rng;
+    private readonly string _botNick;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new combat engine.</summary>
-    public CombatEngine(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
+    public CombatEngine(PlayerRepository players, IBot bot, Random rng, string botNick, IdleRpgConfig config, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
+        _bot = bot;
+        _rng = rng;
+        _botNick = botNick;
         _config = config;
         _messenger = messenger;
     }
@@ -24,32 +31,32 @@ public sealed class CombatEngine
     public async Task CollisionFight(string u, string opp, CancellationToken ct)
     {
         var outcome = ResolveCollisionFight(
-            u, opp, _state.Players[u]!, _state.Players[opp]!,
-            _state.PrimNick, _state.Rng);
-        ApplyCombatOutcome(outcome, _state.Players[outcome.Attacker]!,
-            outcome.Defender != _state.PrimNick ? _state.Players[outcome.Defender] : null);
+            u, opp, _players[u]!, _players[opp]!,
+            _botNick, _rng);
+        ApplyCombatOutcome(outcome, _players[outcome.Attacker]!,
+            outcome.Defender != _botNick ? _players[outcome.Defender] : null);
         await AnnounceCombatOutcome(outcome, "come upon", ct);
     }
 
     /// <summary>Challenge opponent: triggered on level-up or hourly for level 45+ players.</summary>
     public async Task ChallengeOpp(string u, CancellationToken ct)
     {
-        var playerU = _state.Players[u]!;
-        if (playerU.Level < 25 && _state.Rng.Next(4) >= 1) return;
+        var playerU = _players[u]!;
+        if (playerU.Level < 25 && _rng.Next(4) >= 1) return;
 
-        var opps = _state.Players.OnlinePlayers.Where(p => p.Name != u).ToList();
+        var opps = _players.OnlinePlayers.Where(p => p.Name != u).ToList();
         if (opps.Count == 0) return;
 
-        var oppPlayer = opps[_state.Rng.Next(opps.Count)];
+        var oppPlayer = opps[_rng.Next(opps.Count)];
         var opp = oppPlayer.Name;
-        var isBotOpp = _state.Rng.Next(opps.Count + 1) < 1;
-        if (isBotOpp) opp = _state.PrimNick;
+        var isBotOpp = _rng.Next(opps.Count + 1) < 1;
+        if (isBotOpp) opp = _botNick;
 
         var outcome = ResolveChallengeOpp(
-            u, opp, playerU, isBotOpp ? null : _state.Players[opp],
-            isBotOpp, _state.PrimNick, _state.Players.ToDictionary(), _state.Rng);
+            u, opp, playerU, isBotOpp ? null : _players[opp],
+            isBotOpp, _botNick, _players.ToDictionary(), _rng);
         ApplyCombatOutcome(outcome, playerU,
-            !isBotOpp ? _state.Players[opp] : null);
+            !isBotOpp ? _players[opp] : null);
         await AnnounceCombatOutcome(outcome, "challenged", ct);
     }
 
@@ -57,8 +64,8 @@ public sealed class CombatEngine
     public async Task TeamBattle(CancellationToken ct)
     {
         var outcome = ResolveTeamBattle(
-            _state.Players.OnlinePlayers.ToList(),
-            _config.MapX, _config.MapY, _state.Rng);
+            _players.OnlinePlayers.ToList(),
+            _config.MapX, _config.MapY, _rng);
         if (outcome is null) return;
         var tb = outcome.Value;
         ApplyTeamBattleOutcome(tb);
@@ -235,7 +242,7 @@ public sealed class CombatEngine
     {
         var u = outcome.Attacker;
         var opp = outcome.Defender;
-        var attacker = _state.Players[u];
+        var attacker = _players[u];
 
         if (outcome.AttackerWon)
         {
@@ -255,7 +262,7 @@ public sealed class CombatEngine
 
         if (outcome.Crit is { } crit)
         {
-            var defender = _state.Players[crit.Target];
+            var defender = _players[crit.Target];
             await _messenger.LogAndSendToChannel(
                 $"{u} has dealt {crit.Target} a Critical Strike! {DurationFormatter.Format(crit.Penalty)} is added to {crit.Target}'s clock.", ct);
             if (defender is not null)

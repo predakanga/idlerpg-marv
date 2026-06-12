@@ -7,14 +7,14 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the CHPASS command.</summary>
 public sealed class ChpassCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly PasswordService _passwords;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public ChpassCommand(GameState state, PasswordService passwords, IChannelMessenger messenger)
+    public ChpassCommand(PlayerRepository players, PasswordService passwords, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _passwords = passwords;
         _messenger = messenger;
     }
@@ -23,7 +23,7 @@ public sealed class ChpassCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to CHPASS.", ct);
             return;
@@ -35,7 +35,7 @@ public sealed class ChpassCommand
             return;
         }
 
-        if (_state.Players[ctx.Args[0]] is not { } target)
+        if (_players[ctx.Args[0]] is not { } target)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;

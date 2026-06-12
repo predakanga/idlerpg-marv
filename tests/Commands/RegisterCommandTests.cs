@@ -16,7 +16,7 @@ public class RegisterCommandTests
 {
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly ChannelTracker _channelTracker;
     private readonly RegisterCommand _command;
 
@@ -28,20 +28,13 @@ public class RegisterCommandTests
         _bot.Self.Returns(self);
 
         _config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
+        var clock = new TestGameClock();
+        var rng = new Random(42);
+        _repo = new PlayerRepository();
 
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
-
-        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
         _channelTracker = new ChannelTracker();
-        _command = new RegisterCommand(_state, _config, _bot, new PasswordService(), messenger, _channelTracker);
+        _command = new RegisterCommand(_repo, clock, rng, "IdleBot", _config, _bot, new PasswordService(), messenger, _channelTracker);
     }
 
     private CommandContext MakeCtx(params string[] args)
@@ -100,7 +93,7 @@ public class RegisterCommandTests
         var ctx = MakeCtx("Hero", "pass", "God", "of", "War");
         await _command.Execute(ctx, CancellationToken.None);
 
-        var player = _state.Players["Hero"];
+        var player = _repo["Hero"];
         Assert.NotNull(player);
         Assert.Equal("God of War", player.Class);
         Assert.Equal("TestNick", player.Nick);
@@ -113,7 +106,7 @@ public class RegisterCommandTests
     public async Task DuplicateName_Rejects()
     {
         _channelTracker.TrackJoin("TestNick", 0);
-        _state.Players.Add(new Player { Name = "Hero" });
+        _repo.Add(new Player { Name = "Hero" });
 
         var ctx = MakeCtx("Hero", "pass", "Fighter");
         await _command.Execute(ctx, CancellationToken.None);

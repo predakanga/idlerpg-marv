@@ -15,7 +15,7 @@ namespace Marv.Plugins.IdleRpg.Tests.Commands;
 public class LogoutCommandTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly LogoutCommand _command;
 
     public LogoutCommandTests()
@@ -28,19 +28,14 @@ public class LogoutCommandTests
         var config = new IdleRpgConfig { BotChan = "#test" };
         var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
         var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
+        var clock = new TestGameClock();
+        var rng = new Random(42);
 
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        _repo = new PlayerRepository();
 
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
-        var questEngine = new QuestEngine(_state, config, messenger, []);
-        _command = new LogoutCommand(_state, questEngine, penaltyCalc, messenger);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var questEngine = new QuestEngine(_repo, clock, levelCalc, rng, config, messenger, []);
+        _command = new LogoutCommand(_repo, questEngine, penaltyCalc, messenger);
     }
 
     private CommandContext MakeCtx()
@@ -59,11 +54,11 @@ public class LogoutCommandTests
     [Fact]
     public async Task LoggedIn_AppliesPenalty()
     {
-        _state.Players.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Next = 500 });
+        _repo.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Next = 500 });
         await _command.Execute(MakeCtx(), CancellationToken.None);
 
-        Assert.False(_state.Players["Hero"]!.Online);
-        Assert.True(_state.Players["Hero"]!.Next > 500);
+        Assert.False(_repo["Hero"]!.Online);
+        Assert.True(_repo["Hero"]!.Next > 500);
     }
 
     [Fact]
@@ -79,7 +74,7 @@ public class LogoutCommandTests
 public class WhoamiCommandTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly WhoamiCommand _command;
 
     public WhoamiCommandTests()
@@ -90,19 +85,10 @@ public class WhoamiCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
+        _repo = new PlayerRepository();
 
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
-
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
-        _command = new WhoamiCommand(_state, messenger);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        _command = new WhoamiCommand(_repo, messenger);
     }
 
     private CommandContext MakeCtx()
@@ -121,7 +107,7 @@ public class WhoamiCommandTests
     [Fact]
     public async Task LoggedIn_ShowsInfo()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "TestNick", Online = true,
             Level = 3, Class = "Warrior", Next = 1234
@@ -137,7 +123,7 @@ public class WhoamiCommandTests
 public class NewpassCommandTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly NewpassCommand _command;
 
     public NewpassCommandTests()
@@ -148,19 +134,10 @@ public class NewpassCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
+        _repo = new PlayerRepository();
 
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
-
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
-        _command = new NewpassCommand(_state, new PasswordService(), messenger);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        _command = new NewpassCommand(_repo, new PasswordService(), messenger);
     }
 
     private CommandContext MakeCtx(params string[] args)
@@ -179,10 +156,10 @@ public class NewpassCommandTests
     [Fact]
     public async Task ChangesPassword()
     {
-        _state.Players.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Pass = "old" });
+        _repo.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Pass = "old" });
         await _command.Execute(MakeCtx("newpass123"), CancellationToken.None);
 
-        Assert.NotEqual("old", _state.Players["Hero"]!.Pass);
+        Assert.NotEqual("old", _repo["Hero"]!.Pass);
         await _bot.Received().SendMessageAsync("TestNick",
             "Your password was changed.", Arg.Any<CancellationToken>());
     }
@@ -191,7 +168,7 @@ public class NewpassCommandTests
 public class AlignCommandTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly AlignCommand _command;
 
     public AlignCommandTests()
@@ -202,19 +179,10 @@ public class AlignCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
+        _repo = new PlayerRepository();
 
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
-
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
-        _command = new AlignCommand(_state, messenger);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        _command = new AlignCommand(_repo, messenger);
     }
 
     private CommandContext MakeCtx(params string[] args)
@@ -233,17 +201,17 @@ public class AlignCommandTests
     [Fact]
     public async Task ChangesAlignment()
     {
-        _state.Players.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true });
+        _repo.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true });
         await _command.Execute(MakeCtx("evil"), CancellationToken.None);
 
-        Assert.Equal(Alignment.Evil, _state.Players["Hero"]!.Alignment);
+        Assert.Equal(Alignment.Evil, _repo["Hero"]!.Alignment);
     }
 }
 
 public class RemovemeCommandTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly RemovemeCommand _command;
 
     public RemovemeCommandTests()
@@ -254,19 +222,10 @@ public class RemovemeCommandTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
+        _repo = new PlayerRepository();
 
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
-
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
-        _command = new RemovemeCommand(_state, messenger);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        _command = new RemovemeCommand(_repo, messenger);
     }
 
     private CommandContext MakeCtx()
@@ -285,10 +244,10 @@ public class RemovemeCommandTests
     [Fact]
     public async Task DeletesAccount()
     {
-        _state.Players.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Class = "Warrior" });
+        _repo.Add(new Player { Name = "Hero", Nick = "TestNick", Online = true, Class = "Warrior" });
         await _command.Execute(MakeCtx(), CancellationToken.None);
 
-        Assert.Null(_state.Players["Hero"]);
+        Assert.Null(_repo["Hero"]);
     }
 }
 
@@ -306,18 +265,13 @@ public class QuestCommandTests
 
         var config = new IdleRpgConfig { BotChan = "#test" };
         var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
+        var clock = new TestGameClock();
+        var rng = new Random(42);
+        var repo = new PlayerRepository();
 
-        var state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
-
-        var messenger = new ChannelMessenger(_bot, config, state.ModLog, state);
-        _command = new QuestCommand(state, config, messenger);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var questEngine = new QuestEngine(repo, clock, levelCalc, rng, config, messenger, []);
+        _command = new QuestCommand(questEngine, clock, config, messenger);
     }
 
     private CommandContext MakeCtx()
@@ -357,19 +311,10 @@ public class HelpCommandTests
         _bot.Self.Returns(self);
 
         _config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
+        var repo = new PlayerRepository();
 
-        var state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
-
-        var messenger = new ChannelMessenger(_bot, _config, state.ModLog, state);
-        _command = new HelpCommand(state, _config, messenger);
+        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
+        _command = new HelpCommand(repo, _config, messenger);
     }
 
     private CommandContext MakeCtx()
@@ -399,7 +344,7 @@ public class HelpCommandTests
 public class InfoCommandTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly InfoCommand _command;
 
     public InfoCommandTests()
@@ -417,19 +362,14 @@ public class InfoCommandTests
         _bot.OutboundQueueCount.Returns(5);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
+        var clock = new TestGameClock();
+        var rng = new Random(42);
 
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        _repo = new PlayerRepository();
 
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
-        _command = new InfoCommand(_state, config, _bot, messenger);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        var registerCommand = new RegisterCommand(_repo, clock, rng, "IdleBot", config, _bot, new PasswordService(), messenger, new ChannelTracker());
+        _command = new InfoCommand(_repo, registerCommand, config, _bot, messenger);
     }
 
     private CommandContext MakeCtx()
@@ -448,7 +388,7 @@ public class InfoCommandTests
     [Fact]
     public async Task Admin_IncludesStatsFields()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "AdminChar", Nick = "TestNick", Online = true, IsAdmin = true
         });

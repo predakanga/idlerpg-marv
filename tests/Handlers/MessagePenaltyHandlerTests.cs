@@ -15,7 +15,7 @@ public class MessagePenaltyHandlerTests
 {
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly TestGameClock _testClock;
     private readonly ChannelTracker _channelTracker;
     private readonly MessagePenaltyHandler _handler;
@@ -37,17 +37,10 @@ public class MessagePenaltyHandlerTests
         var penaltyCalc = new PenaltyCalculator(levelCalc, _config.RpBase, _config.LimitPen);
 
         _testClock = new TestGameClock();
-        _state = new GameState
-        {
-            Clock = _testClock,
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        _repo = new PlayerRepository();
 
         _channelTracker = new ChannelTracker();
-        _handler = new MessagePenaltyHandler(_state, _config, _bot, penaltyCalc, _channelTracker);
+        _handler = new MessagePenaltyHandler(_repo, _testClock, _config, _bot, penaltyCalc, _channelTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -68,7 +61,7 @@ public class MessagePenaltyHandlerTests
     [Fact]
     public async Task HandleChannelMessage_AppliesPenaltyToOnlinePlayer()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
@@ -84,14 +77,14 @@ public class MessagePenaltyHandlerTests
 
         await _handler.HandleChannelMessage(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Next > 5000);
+        Assert.True(_repo["Hero"]!.Next > 5000);
         await _bot.Received(1).SendNoticeAsync("HeroNick", Arg.Is<string>(s => s.Contains("Penalty")), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task HandleChannelMessage_IgnoresDirectMessages()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
@@ -107,7 +100,7 @@ public class MessagePenaltyHandlerTests
 
         await _handler.HandleChannelMessage(evt, CancellationToken.None);
 
-        Assert.Equal(5000, _state.Players["Hero"]!.Next);
+        Assert.Equal(5000, _repo["Hero"]!.Next);
     }
 
     [Fact]
@@ -133,7 +126,7 @@ public class MessagePenaltyHandlerTests
     [Fact]
     public async Task HandleChannelMessage_AdvertBan_IgnoresOldJoiners()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Regular", Nick = "RegularNick", Online = true,
             Level = 5, Next = 5000,
@@ -151,13 +144,13 @@ public class MessagePenaltyHandlerTests
         await _handler.HandleChannelMessage(evt, CancellationToken.None);
 
         await _bot.DidNotReceive().KickAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        Assert.True(_state.Players["Regular"]!.Next > 5000);
+        Assert.True(_repo["Regular"]!.Next > 5000);
     }
 
     [Fact]
     public async Task HandleChannelNotice_AppliesPenalty()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             Level = 5, Next = 5000,
@@ -173,6 +166,6 @@ public class MessagePenaltyHandlerTests
 
         await _handler.HandleChannelNotice(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Next > 5000);
+        Assert.True(_repo["Hero"]!.Next > 5000);
     }
 }

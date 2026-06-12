@@ -8,17 +8,19 @@ namespace Marv.Plugins.IdleRpg.Events;
 /// <summary>Handles a nick change.</summary>
 public sealed class NickChangeHandler
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IBot _bot;
+    private readonly string _botNick;
     private readonly QuestEngine _questEngine;
     private readonly PenaltyCalculator _penaltyCalc;
     private readonly ChannelTracker _channelTracker;
 
     /// <summary>Creates a new instance.</summary>
-    public NickChangeHandler(GameState state, IBot bot, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker)
+    public NickChangeHandler(PlayerRepository players, IBot bot, string botNick, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker)
     {
-        _state = state;
+        _players = players;
         _bot = bot;
+        _botNick = botNick;
         _questEngine = questEngine;
         _penaltyCalc = penaltyCalc;
         _channelTracker = channelTracker;
@@ -29,14 +31,14 @@ public sealed class NickChangeHandler
     {
         var oldNick = evt.OldNick;
         var newNick = evt.User.Nick;
-        var player = _state.Players.FindByNick(oldNick);
+        var player = _players.FindByNick(oldNick);
 
         if (oldNick == _bot.Self.Nick)
             return;
 
-        if (oldNick == _state.PrimNick)
+        if (oldNick == _botNick)
         {
-            await _bot.ChangeNickAsync(_state.PrimNick, ct);
+            await _bot.ChangeNickAsync(_botNick, ct);
         }
 
         if (player is not null)
@@ -46,7 +48,7 @@ public sealed class NickChangeHandler
             player.PenNick += pen;
             player.Next += pen;
             var newUserHost = player.UserHost.Replace(oldNick, newNick);
-            _state.Players.UpdateNick(player.Name, newNick, newUserHost);
+            _players.UpdateNick(player.Name, newNick, newUserHost);
             await _bot.SendNoticeAsync(newNick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for nick change.", ct);
         }
 

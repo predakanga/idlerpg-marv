@@ -11,7 +11,7 @@ namespace Marv.Plugins.IdleRpg.Tests.Engine;
 public class CombatEngineTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly CombatEngine _engine;
 
     public CombatEngineTests()
@@ -22,27 +22,19 @@ public class CombatEngineTests
         _bot.Self.Returns(self);
 
         var config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(config.RpBase, config.RpStep, config.RpPenStep);
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        _repo = new PlayerRepository();
 
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
-        _engine = new CombatEngine(_state, config, messenger);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
+        _engine = new CombatEngine(_repo, _bot, new Random(42), "IdleBot", config, messenger);
     }
 
     [Fact]
     public async Task CollisionFight_ProducesOutput()
     {
-        _state.Players.Add(new Player { Name = "A", Nick = "NA", Online = true, Level = 10, Next = 5000 });
-        _state.Players.Add(new Player { Name = "B", Nick = "NB", Online = true, Level = 10, Next = 5000 });
-        _state.Players["A"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
-        _state.Players["B"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
+        _repo.Add(new Player { Name = "A", Nick = "NA", Online = true, Level = 10, Next = 5000 });
+        _repo.Add(new Player { Name = "B", Nick = "NB", Online = true, Level = 10, Next = 5000 });
+        _repo["A"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
+        _repo["B"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
 
         await _engine.CollisionFight("A", "B", CancellationToken.None);
 
@@ -54,13 +46,13 @@ public class CombatEngineTests
     [Fact]
     public async Task CollisionFight_WinnerGainsTtl()
     {
-        _state.Players.Add(new Player { Name = "Strong", Nick = "NS", Online = true, Level = 10, Next = 5000 });
-        _state.Players.Add(new Player { Name = "Weak", Nick = "NW", Online = true, Level = 10, Next = 5000 });
-        _state.Players["Strong"]!.Items[ItemSlot.Weapon] = new ItemLevel(1000);
+        _repo.Add(new Player { Name = "Strong", Nick = "NS", Online = true, Level = 10, Next = 5000 });
+        _repo.Add(new Player { Name = "Weak", Nick = "NW", Online = true, Level = 10, Next = 5000 });
+        _repo["Strong"]!.Items[ItemSlot.Weapon] = new ItemLevel(1000);
 
         await _engine.CollisionFight("Strong", "Weak", CancellationToken.None);
 
-        Assert.NotEqual(5000, _state.Players["Strong"]!.Next);
+        Assert.NotEqual(5000, _repo["Strong"]!.Next);
     }
 
     [Fact]
@@ -68,11 +60,11 @@ public class CombatEngineTests
     {
         for (var i = 0; i < 5; i++)
         {
-            _state.Players.Add(new Player
+            _repo.Add(new Player
             {
                 Name = $"P{i}", Nick = $"N{i}", Online = true, Level = 10, Next = 5000
             });
-            _state.Players[$"P{i}"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
+            _repo[$"P{i}"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
         }
 
         await _engine.TeamBattle(CancellationToken.None);
@@ -85,12 +77,12 @@ public class CombatEngineTests
     {
         for (var i = 0; i < 6; i++)
         {
-            _state.Players.Add(new Player
+            _repo.Add(new Player
             {
                 Name = $"P{i}", Nick = $"N{i}", Online = true,
                 Level = 10, Next = 5000, X = i * 50, Y = i * 50
             });
-            _state.Players[$"P{i}"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
+            _repo[$"P{i}"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
         }
 
         await _engine.TeamBattle(CancellationToken.None);
@@ -103,19 +95,19 @@ public class CombatEngineTests
     [Fact]
     public async Task ChallengeOpp_ProducesOutput()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "NH", Online = true,
             Level = 30, Next = 10000
         });
-        _state.Players["Hero"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
+        _repo["Hero"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
 
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Villain", Nick = "NV", Online = true,
             Level = 30, Next = 10000
         });
-        _state.Players["Villain"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
+        _repo["Villain"]!.Items[ItemSlot.Weapon] = new ItemLevel(50);
 
         await _engine.ChallengeOpp("Hero", CancellationToken.None);
 

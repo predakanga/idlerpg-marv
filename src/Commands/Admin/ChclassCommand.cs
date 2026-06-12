@@ -6,13 +6,13 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the CHCLASS command.</summary>
 public sealed class ChclassCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public ChclassCommand(GameState state, IChannelMessenger messenger)
+    public ChclassCommand(PlayerRepository players, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
     }
 
@@ -20,7 +20,7 @@ public sealed class ChclassCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to CHCLASS.", ct);
             return;
@@ -32,7 +32,7 @@ public sealed class ChclassCommand
             return;
         }
 
-        if (_state.Players[ctx.Args[0]] is not { } target)
+        if (_players[ctx.Args[0]] is not { } target)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;

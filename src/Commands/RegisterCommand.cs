@@ -10,17 +10,31 @@ namespace Marv.Plugins.IdleRpg.Commands;
 /// <summary>Handles the REGISTER command.</summary>
 public sealed class RegisterCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IGameClock _clock;
+    private readonly Random _rng;
+    private readonly string _botNick;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly PasswordService _passwords;
     private readonly IChannelMessenger _messenger;
     private readonly ChannelTracker _channelTracker;
 
+    private long _lastReg;
+
+    /// <summary>Count of registrations this period.</summary>
+    public int Registrations { get; private set; }
+
+    /// <summary>Resets the registration rate limiter (called each tick).</summary>
+    public void ResetLastReg() => _lastReg = 0;
+
     /// <summary>Creates a new instance.</summary>
-    public RegisterCommand(GameState state, IdleRpgConfig config, IBot bot, PasswordService passwords, IChannelMessenger messenger, ChannelTracker channelTracker)
+    public RegisterCommand(PlayerRepository players, IGameClock clock, Random rng, string botNick, IdleRpgConfig config, IBot bot, PasswordService passwords, IChannelMessenger messenger, ChannelTracker channelTracker)
     {
-        _state = state;
+        _players = players;
+        _clock = clock;
+        _rng = rng;
+        _botNick = botNick;
         _config = config;
         _bot = bot;
         _passwords = passwords;
@@ -32,7 +46,7 @@ public sealed class RegisterCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var existing = _state.Players.FindByNick(nick);
+        var existing = _players.FindByNick(nick);
 
         if (existing is not null)
         {
@@ -51,21 +65,21 @@ public sealed class RegisterCommand
         var password = ctx.Args[1];
         var charClass = string.Join(" ", ctx.Args.Skip(2));
 
-        if (_state.PauseMode)
+        if (_config.PauseMode)
         {
             await _messenger.SendToUser(nick, "Sorry, new accounts may not be registered while the bot is in pause mode; please wait a few minutes and try again.", ct);
             return;
         }
 
-        if (_state.Players[charName] is not null ||
-            (_config.CaseMatters && _state.Players.ExistsCaseInsensitive(charName)))
+        if (_players[charName] is not null ||
+            (_config.CaseMatters && _players.ExistsCaseInsensitive(charName)))
         {
             await _messenger.SendToUser(nick, "Sorry, that character name is already in use.", ct);
             return;
         }
 
         if (string.Equals(charName, _bot.Self.Nick, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(charName, _state.PrimNick, StringComparison.OrdinalIgnoreCase))
+            string.Equals(charName, _botNick, StringComparison.OrdinalIgnoreCase))
         {
             await _messenger.SendToUser(nick, "Sorry, that character name cannot be registered.", ct);
             return;
@@ -113,8 +127,8 @@ public sealed class RegisterCommand
             return;
         }
 
-        var now = _state.Clock.Now;
-        if (now == _state.LastReg)
+        var now = _clock.Now;
+        if (now == _lastReg)
         {
             await _messenger.SendToUser(nick, "Wait 1 second and try again.", ct);
             return;
@@ -123,8 +137,8 @@ public sealed class RegisterCommand
         if (_config.VoiceOnLogin)
             await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
 
-        _state.Registrations++;
-        _state.LastReg = now;
+        Registrations++;
+        _lastReg = now;
 
         var player = new Player
         {
@@ -137,11 +151,11 @@ public sealed class RegisterCommand
             Created = now,
             LastLogin = now,
             Pass = _passwords.HashPassword(password),
-            X = _state.Rng.Next(_config.MapX),
-            Y = _state.Rng.Next(_config.MapY),
+            X = _rng.Next(_config.MapX),
+            Y = _rng.Next(_config.MapY),
         };
 
-        _state.Players.Add(player);
+        _players.Add(player);
 
         await _messenger.SendToChannel($"Welcome {nick}'s new player {charName}, the {charClass}! Next level in {DurationFormatter.Format(_config.RpBase)}.", ct);
         await _messenger.SendToUser(nick, $"Success! Account {charName} created. You have {_config.RpBase} seconds idleness until you reach level 1. ", ct);

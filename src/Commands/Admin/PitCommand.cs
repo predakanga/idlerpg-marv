@@ -7,14 +7,14 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the PIT command (force two players to fight).</summary>
 public sealed class PitCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly CombatEngine _combat;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public PitCommand(GameState state, CombatEngine combat, IChannelMessenger messenger)
+    public PitCommand(PlayerRepository players, CombatEngine combat, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _combat = combat;
         _messenger = messenger;
     }
@@ -23,7 +23,7 @@ public sealed class PitCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
@@ -35,13 +35,13 @@ public sealed class PitCommand
             return;
         }
 
-        if (_state.Players[ctx.Args[0]] is null)
+        if (_players[ctx.Args[0]] is null)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;
         }
 
-        if (_state.Players[ctx.Args[1]] is null)
+        if (_players[ctx.Args[1]] is null)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[1]}.", ct);
             return;

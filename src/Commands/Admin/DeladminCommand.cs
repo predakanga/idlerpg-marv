@@ -6,14 +6,14 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the DELADMIN command.</summary>
 public sealed class DeladminCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public DeladminCommand(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
+    public DeladminCommand(PlayerRepository players, IdleRpgConfig config, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _config = config;
         _messenger = messenger;
     }
@@ -22,7 +22,7 @@ public sealed class DeladminCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var caller = _state.Players.FindByNick(nick);
+        var caller = _players.FindByNick(nick);
 
         if (!(caller?.IsAdmin ?? false) ||
             (_config.OwnerDelOnly && _config.Owner != caller?.Name))
@@ -37,7 +37,7 @@ public sealed class DeladminCommand
             return;
         }
 
-        if (_state.Players[ctx.Args[0]] is not { } target)
+        if (_players[ctx.Args[0]] is not { } target)
         {
             await _messenger.SendToUser(nick, $"No such account {ctx.Args[0]}.", ct);
             return;

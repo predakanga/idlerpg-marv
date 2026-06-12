@@ -16,7 +16,7 @@ public class LoginCommandTests
 {
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly ChannelTracker _channelTracker;
     private readonly LoginCommand _command;
 
@@ -28,20 +28,12 @@ public class LoginCommandTests
         _bot.Self.Returns(self);
 
         _config = new IdleRpgConfig { BotChan = "#test" };
-        var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
+        var clock = new TestGameClock();
+        _repo = new PlayerRepository();
 
-        _state = new GameState
-        {
-            Clock = new TestGameClock(),
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
-
-        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
         _channelTracker = new ChannelTracker();
-        _command = new LoginCommand(_state, _config, _bot, new PasswordService(), messenger, _channelTracker);
+        _command = new LoginCommand(_repo, clock, _config, _bot, new PasswordService(), messenger, _channelTracker);
     }
 
     private CommandContext MakeCtx(params string[] args)
@@ -66,7 +58,7 @@ public class LoginCommandTests
     public async Task Success_SetsOnline()
     {
         _channelTracker.TrackJoin("TestNick", 0);
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero",
             Pass = DESCrypt.Crypt("secret", "ab"),
@@ -78,8 +70,8 @@ public class LoginCommandTests
         var ctx = MakeCtx("Hero", "secret");
         await _command.Execute(ctx, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Online);
-        Assert.Equal("TestNick", _state.Players["Hero"]!.Nick);
+        Assert.True(_repo["Hero"]!.Online);
+        Assert.Equal("TestNick", _repo["Hero"]!.Nick);
 
         await _bot.Received().SendNoticeAsync("TestNick",
             Arg.Is<string>(s => s.StartsWith("Logon successful.")),
@@ -90,7 +82,7 @@ public class LoginCommandTests
     public async Task WrongPassword_Rejects()
     {
         _channelTracker.TrackJoin("TestNick", 0);
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero",
             Pass = DESCrypt.Crypt("secret", "ab"),
@@ -101,7 +93,7 @@ public class LoginCommandTests
 
         await _bot.Received().SendNoticeAsync("TestNick",
             "Wrong password.", Arg.Any<CancellationToken>());
-        Assert.False(_state.Players["Hero"]!.Online);
+        Assert.False(_repo["Hero"]!.Online);
     }
 
     [Fact]

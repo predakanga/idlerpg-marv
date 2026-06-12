@@ -9,19 +9,31 @@ namespace Marv.Plugins.IdleRpg.Engine;
 /// </summary>
 public sealed class QuestEngine
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IGameClock _clock;
+    private readonly LevelCalculator _levelCalc;
+    private readonly Random _rng;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
     private readonly IReadOnlyList<EventTextLoader.QuestTemplate> _questTexts;
 
+    /// <summary>The current quest state.</summary>
+    public Quest Quest { get; } = new();
+
     /// <summary>Creates a new quest engine.</summary>
     public QuestEngine(
-        GameState state,
+        PlayerRepository players,
+        IGameClock clock,
+        LevelCalculator levelCalc,
+        Random rng,
         IdleRpgConfig config,
         IChannelMessenger messenger,
         IReadOnlyList<EventTextLoader.QuestTemplate> questTexts)
     {
-        _state = state;
+        _players = players;
+        _clock = clock;
+        _levelCalc = levelCalc;
+        _rng = rng;
         _config = config;
         _messenger = messenger;
         _questTexts = questTexts;
@@ -33,8 +45,8 @@ public sealed class QuestEngine
     /// </summary>
     public async Task TryStartQuest(CancellationToken ct)
     {
-        var now = _state.Clock.Now;
-        var eligible = _state.Players.OnlinePlayers
+        var now = _clock.Now;
+        var eligible = _players.OnlinePlayers
             .Where(p => p.Level > 39 && now - p.LastLogin > 36000)
             .Select(p => p.Name)
             .ToList();
@@ -43,13 +55,13 @@ public sealed class QuestEngine
             return;
 
         while (eligible.Count > 4)
-            eligible.RemoveAt(_state.Rng.Next(eligible.Count));
+            eligible.RemoveAt(_rng.Next(eligible.Count));
 
         if (_questTexts.Count == 0)
             return;
 
-        var chosen = _questTexts[_state.Rng.Next(_questTexts.Count)];
-        var quest = _state.Quest;
+        var chosen = _questTexts[_rng.Next(_questTexts.Count)];
+        var quest = Quest;
         quest.Questers.Clear();
         quest.Questers.AddRange(eligible);
         quest.Text = chosen.Text;
@@ -57,7 +69,7 @@ public sealed class QuestEngine
         if (chosen.Type == QuestType.Timed)
         {
             quest.State = QuestState.TimedActive;
-            quest.QTime = now + 43200 + _state.Rng.Next(43201); // 12-24 hours
+            quest.QTime = now + 43200 + _rng.Next(43201); // 12-24 hours
             var questers = $"{eligible[0]}, {eligible[1]}, {eligible[2]}, and {eligible[3]}";
             await _messenger.SendToChannel($"{questers} have been chosen by the gods to {quest.Text}. Quest to end in {DurationFormatter.Format(quest.QTime - now)}.", ct);
         }
@@ -81,11 +93,11 @@ public sealed class QuestEngine
     /// </summary>
     public async Task CheckTimedQuestCompletion(CancellationToken ct)
     {
-        var quest = _state.Quest;
+        var quest = Quest;
         if (quest.State != QuestState.TimedActive)
             return;
 
-        if (_state.Clock.Now <= quest.QTime)
+        if (_clock.Now <= quest.QTime)
             return;
 
         var questers = $"{quest.Questers[0]}, {quest.Questers[1]}, {quest.Questers[2]}, and {quest.Questers[3]}";
@@ -93,11 +105,11 @@ public sealed class QuestEngine
 
         foreach (var q in quest.Questers)
         {
-            if (_state.Players[q] is { } player)
+            if (_players[q] is { } player)
                 player.Next = (long)(player.Next * 0.75);
         }
 
-        quest.Clear(_state.Clock.Now + 21600);
+        quest.Clear(_clock.Now + 21600);
         WriteQuestFile();
     }
 
@@ -107,19 +119,19 @@ public sealed class QuestEngine
     /// </summary>
     public async Task QuestPenCheck(string username, CancellationToken ct)
     {
-        var quest = _state.Quest;
+        var quest = Quest;
         if (!quest.Questers.Contains(username)) return;
 
         await _messenger.LogAndSendToChannel($"{username}'s prudence and self-regard has brought the wrath of the gods upon the realm. All your great wickedness makes you as it were heavy with lead, and to tend downwards with great weight and pressure towards hell. Therefore have you drawn yourselves 15 steps closer to that gaping maw.", ct);
 
-        foreach (var player in _state.Players.OnlinePlayers)
+        foreach (var player in _players.OnlinePlayers)
         {
-            var gain = 15 * _state.LevelCalc.PenaltyTtl(player.Level) / _config.RpBase;
+            var gain = 15 * _levelCalc.PenaltyTtl(player.Level) / _config.RpBase;
             player.PenQuest += gain;
             player.Next += gain;
         }
 
-        quest.Clear(_state.Clock.Now + 43200);
+        quest.Clear(_clock.Now + 43200);
         WriteQuestFile();
     }
 
@@ -128,7 +140,7 @@ public sealed class QuestEngine
     {
         if (!_config.WriteQuestFile) return;
 
-        var quest = _state.Quest;
+        var quest = Quest;
         using var writer = new StreamWriter(_config.QuestFilename);
 
         if (!quest.IsActive) return;
@@ -152,7 +164,7 @@ public sealed class QuestEngine
             for (var i = 0; i < 4; i++)
             {
                 var name = quest.Questers[i];
-                if (_state.Players[name] is { } p)
+                if (_players[name] is { } p)
                     writer.WriteLine($"P{i + 1} {name} {p.X} {p.Y}");
                 else
                     writer.WriteLine($"P{i + 1} {name} 0 0");

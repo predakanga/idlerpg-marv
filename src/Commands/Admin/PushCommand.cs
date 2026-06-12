@@ -7,13 +7,13 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the PUSH command.</summary>
 public sealed class PushCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public PushCommand(GameState state, IChannelMessenger messenger)
+    public PushCommand(PlayerRepository players, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
     }
 
@@ -21,7 +21,7 @@ public sealed class PushCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to PUSH.", ct);
             return;
@@ -33,7 +33,7 @@ public sealed class PushCommand
             return;
         }
 
-        if (_state.Players[ctx.Args[0]] is not { } player)
+        if (_players[ctx.Args[0]] is not { } player)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;

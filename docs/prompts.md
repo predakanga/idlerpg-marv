@@ -200,3 +200,23 @@ Continue
 **Date:** 2026-06-12
 **Prompt:**
 Okay, next implement CS-30 through CS-32
+
+## Implement CS-34 with modifications
+**Date:** 2026-06-12
+**Prompt:**
+I'd like to make a few changes to CS-34 in @docs/change_specs/CS-34_dissolve_gamestate.md then have you implement it: - Rename MapItemCollection to MapItemManager - Use IBot.Self.Nick for getting the bot's name. Don't forget to update the status fields in @docs/change_specs/README.md
+
+## Continue CS-34 implementation
+**Date:** 2026-06-12
+**Prompt:**
+Continue
+
+## Keep nick reclaim using bot config nick
+**Date:** 2026-06-12
+**Prompt:**
+We don't want to remove nick reclaim altogether - we should just change the code to try to restore the default nick from the bot's main config
+
+## Create TODO for botNick injection investigation
+**Date:** 2026-06-12
+**Prompt:**
+That's a lot of places to inject botNick - create a TODO.md file and make a note in it to investigate that

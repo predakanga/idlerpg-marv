@@ -6,13 +6,13 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the TELEPORT command (stub, always "not eligible").</summary>
 public sealed class TeleportCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public TeleportCommand(GameState state, IChannelMessenger messenger)
+    public TeleportCommand(PlayerRepository players, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
     }
 

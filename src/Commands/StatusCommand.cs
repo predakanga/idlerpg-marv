@@ -8,14 +8,14 @@ namespace Marv.Plugins.IdleRpg.Commands;
 /// <summary>Handles the STATUS command.</summary>
 public sealed class StatusCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public StatusCommand(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
+    public StatusCommand(PlayerRepository players, IdleRpgConfig config, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _config = config;
         _messenger = messenger;
     }
@@ -27,7 +27,7 @@ public sealed class StatusCommand
             return;
 
         var nick = ctx.Sender.Nick;
-        var player = _state.Players.FindByNick(nick);
+        var player = _players.FindByNick(nick);
 
         if (player is null)
         {
@@ -38,7 +38,7 @@ public sealed class StatusCommand
         Player target;
         if (ctx.Args.Count > 0 && !string.IsNullOrEmpty(ctx.Args[0]))
         {
-            if (_state.Players[ctx.Args[0]] is not { } t)
+            if (_players[ctx.Args[0]] is not { } t)
             {
                 await _messenger.SendToUser(nick, "No such user.", ct);
                 return;

@@ -1,7 +1,6 @@
 using Marv.Core.Events;
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
-using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Services;
 
 namespace Marv.Plugins.IdleRpg.Handlers;
@@ -12,16 +11,18 @@ namespace Marv.Plugins.IdleRpg.Handlers;
 /// </summary>
 public sealed class MessagePenaltyHandler
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IGameClock _clock;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly PenaltyCalculator _penaltyCalc;
     private readonly ChannelTracker _channelTracker;
 
     /// <summary>Creates a new message penalty handler.</summary>
-    public MessagePenaltyHandler(GameState state, IdleRpgConfig config, IBot bot, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker)
+    public MessagePenaltyHandler(PlayerRepository players, IGameClock clock, IdleRpgConfig config, IBot bot, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker)
     {
-        _state = state;
+        _players = players;
+        _clock = clock;
         _config = config;
         _bot = bot;
         _penaltyCalc = penaltyCalc;
@@ -38,7 +39,7 @@ public sealed class MessagePenaltyHandler
         var joinTime = _channelTracker.GetJoinTime(nick);
         if (_config.AdvertBan &&
             joinTime is not null &&
-            _state.Clock.Now - joinTime.Value < 90 &&
+            _clock.Now - joinTime.Value < 90 &&
             ContainsUrl(evt.Text) &&
             !IsWhitelistedUrl(evt.Text))
         {
@@ -61,7 +62,7 @@ public sealed class MessagePenaltyHandler
 
     private async Task ApplyMessagePenalty(string nick, int messageLength, string penaltyType, CancellationToken ct)
     {
-        var player = _state.Players.FindByNick(nick);
+        var player = _players.FindByNick(nick);
         if (player is null) return;
 
         var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Message, player.Level, messageLength);

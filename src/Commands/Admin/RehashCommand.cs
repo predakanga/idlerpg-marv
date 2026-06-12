@@ -6,14 +6,14 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the REHASH command.</summary>
 public sealed class RehashCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
     private readonly Action? _onRehash;
 
     /// <summary>Creates a new instance.</summary>
-    public RehashCommand(GameState state, IChannelMessenger messenger, Action? onRehash = null)
+    public RehashCommand(PlayerRepository players, IChannelMessenger messenger, Action? onRehash = null)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
         _onRehash = onRehash;
     }
@@ -22,7 +22,7 @@ public sealed class RehashCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to REHASH.", ct);
             return;

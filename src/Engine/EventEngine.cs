@@ -9,7 +9,10 @@ namespace Marv.Plugins.IdleRpg.Engine;
 /// </summary>
 public sealed class EventEngine
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IGameClock _clock;
+    private readonly Random _rng;
+    private readonly MapItemManager _mapItems;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
     private readonly IReadOnlyList<string> _calamityTexts;
@@ -17,13 +20,19 @@ public sealed class EventEngine
 
     /// <summary>Creates a new event engine.</summary>
     public EventEngine(
-        GameState state,
+        PlayerRepository players,
+        IGameClock clock,
+        Random rng,
+        MapItemManager mapItems,
         IdleRpgConfig config,
         IChannelMessenger messenger,
         IReadOnlyList<string> calamityTexts,
         IReadOnlyList<string> godsendTexts)
     {
-        _state = state;
+        _players = players;
+        _clock = clock;
+        _rng = rng;
+        _mapItems = mapItems;
         _config = config;
         _messenger = messenger;
         _calamityTexts = calamityTexts;
@@ -33,12 +42,12 @@ public sealed class EventEngine
     /// <summary>Hand of God: random player gains or loses 5-75% of TTL.</summary>
     public async Task HandOfGod(CancellationToken ct)
     {
-        var online = _state.Players.OnlinePlayers.ToList();
+        var online = _players.OnlinePlayers.ToList();
         if (online.Count == 0) return;
 
-        var player = online[_state.Rng.Next(online.Count)];
-        var win = _state.Rng.Next(5) != 0;
-        var time = (long)((5 + _state.Rng.Next(71)) / 100.0 * player.Next);
+        var player = online[_rng.Next(online.Count)];
+        var win = _rng.Next(5) != 0;
+        var time = (long)((5 + _rng.Next(71)) / 100.0 * player.Next);
 
         if (win)
         {
@@ -57,20 +66,20 @@ public sealed class EventEngine
     /// <summary>Calamity: random bad event (90% text, 10% item degradation).</summary>
     public async Task Calamity(CancellationToken ct)
     {
-        var online = _state.Players.OnlinePlayers.ToList();
+        var online = _players.OnlinePlayers.ToList();
         if (online.Count == 0) return;
 
-        var player = online[_state.Rng.Next(online.Count)];
+        var player = online[_rng.Next(online.Count)];
 
-        if (_state.Rng.Next(10) < 1)
+        if (_rng.Next(10) < 1)
         {
             await CalamityItem(player, ct);
         }
         else
         {
-            var time = (long)((5 + _state.Rng.Next(8)) / 100.0 * player.Next);
+            var time = (long)((5 + _rng.Next(8)) / 100.0 * player.Next);
             var text = _calamityTexts.Count > 0
-                ? _calamityTexts[_state.Rng.Next(_calamityTexts.Count)]
+                ? _calamityTexts[_rng.Next(_calamityTexts.Count)]
                 : "experienced a terrible calamity";
             await _messenger.LogAndSendToChannel($"{player.Name} {text}. This terrible calamity has slowed them {DurationFormatter.Format(time)} from level {player.Level + 1}.", ct);
             player.Next += time;
@@ -81,7 +90,7 @@ public sealed class EventEngine
     private async Task CalamityItem(Player player, CancellationToken ct)
     {
         var items = new[] { "amulet", "charm", "weapon", "tunic", "set of leggings", "shield" };
-        var typeName = items[_state.Rng.Next(items.Length)];
+        var typeName = items[_rng.Next(items.Length)];
         ItemSlotExtensions.TryParse(typeName, out var slot);
 
         var msg = typeName switch
@@ -103,20 +112,20 @@ public sealed class EventEngine
     /// <summary>Godsend: random good event (90% text, 10% item boost).</summary>
     public async Task Godsend(CancellationToken ct)
     {
-        var online = _state.Players.OnlinePlayers.ToList();
+        var online = _players.OnlinePlayers.ToList();
         if (online.Count == 0) return;
 
-        var player = online[_state.Rng.Next(online.Count)];
+        var player = online[_rng.Next(online.Count)];
 
-        if (_state.Rng.Next(10) < 1)
+        if (_rng.Next(10) < 1)
         {
             await GodsendItem(player, ct);
         }
         else
         {
-            var time = (long)((5 + _state.Rng.Next(8)) / 100.0 * player.Next);
+            var time = (long)((5 + _rng.Next(8)) / 100.0 * player.Next);
             var text = _godsendTexts.Count > 0
-                ? _godsendTexts[_state.Rng.Next(_godsendTexts.Count)]
+                ? _godsendTexts[_rng.Next(_godsendTexts.Count)]
                 : "experienced a wondrous godsend";
             await _messenger.LogAndSendToChannel($"{player.Name} {text}! This wondrous godsend has accelerated them {DurationFormatter.Format(time)} towards level {player.Level + 1}.", ct);
             player.Next -= time;
@@ -127,7 +136,7 @@ public sealed class EventEngine
     private async Task GodsendItem(Player player, CancellationToken ct)
     {
         var items = new[] { "amulet", "charm", "weapon", "tunic", "set of leggings", "shield" };
-        var typeName = items[_state.Rng.Next(items.Length)];
+        var typeName = items[_rng.Next(items.Length)];
         ItemSlotExtensions.TryParse(typeName, out var slot);
 
         var msg = typeName switch
@@ -149,15 +158,15 @@ public sealed class EventEngine
     /// <summary>Goodness: two good-aligned players pray, 5-12% TTL reduction.</summary>
     public async Task Goodness(CancellationToken ct)
     {
-        var good = _state.Players.OnlinePlayers
+        var good = _players.OnlinePlayers
             .Where(p => p.Alignment == Alignment.Good)
             .ToList();
         if (good.Count < 2) return;
 
         while (good.Count > 2)
-            good.RemoveAt(_state.Rng.Next(good.Count));
+            good.RemoveAt(_rng.Next(good.Count));
 
-        var gain = 5 + _state.Rng.Next(8);
+        var gain = 5 + _rng.Next(8);
         await _messenger.LogAndSendToChannel($"{good[0].Name} and {good[1].Name} have not let the iniquities of evil men poison them. Together have they prayed to their god, and it is his light that now shines upon them. {gain}% of their time is removed from their clocks.", ct);
 
         good[0].Next = (long)(good[0].Next * (1 - gain / 100.0));
@@ -170,22 +179,22 @@ public sealed class EventEngine
     /// <summary>Evilness: evil player steals item (50%) or gets punished (50%).</summary>
     public async Task Evilness(CancellationToken ct)
     {
-        var evil = _state.Players.OnlinePlayers
+        var evil = _players.OnlinePlayers
             .Where(p => p.Alignment == Alignment.Evil)
             .ToList();
         if (evil.Count == 0) return;
 
-        var me = evil[_state.Rng.Next(evil.Count)];
+        var me = evil[_rng.Next(evil.Count)];
 
-        if (_state.Rng.Next(2) < 1)
+        if (_rng.Next(2) < 1)
         {
-            var goodPlayers = _state.Players.OnlinePlayers
+            var goodPlayers = _players.OnlinePlayers
                 .Where(p => p.Alignment == Alignment.Good)
                 .ToList();
             if (goodPlayers.Count == 0) return;
 
-            var target = goodPlayers[_state.Rng.Next(goodPlayers.Count)];
-            var slot = ItemCalculator.RandomSlot(_state.Rng);
+            var target = goodPlayers[_rng.Next(goodPlayers.Count)];
+            var slot = ItemCalculator.RandomSlot(_rng);
             var typeName = slot.DisplayName();
 
             if (target.Items[slot].Level > me.Items[slot].Level)
@@ -202,7 +211,7 @@ public sealed class EventEngine
         }
         else
         {
-            var gain = 1 + _state.Rng.Next(5);
+            var gain = 1 + _rng.Next(5);
             var penalty = (long)(me.Next * (gain / 100.0));
             await _messenger.LogAndSendToChannel($"{me.Name} is forsaken by his evil god. {DurationFormatter.Format(penalty)} is added to his clock.", ct);
             me.Next = (long)(me.Next * (1 + gain / 100.0));
@@ -213,7 +222,7 @@ public sealed class EventEngine
     /// <summary>War: four quadrants battle by item sum.</summary>
     public async Task War(CancellationToken ct)
     {
-        var online = _state.Players.OnlinePlayers.ToList();
+        var online = _players.OnlinePlayers.ToList();
         var quadrantName = new[] { "Northeast", "Southeast", "Southwest", "Northwest" };
         var quadrant = new Dictionary<string, int>();
         var sum = new long[5];
@@ -237,7 +246,7 @@ public sealed class EventEngine
 
         var roll = new long[4];
         for (var i = 0; i < 4; i++)
-            roll[i] = sum[i] > 0 ? _state.Rng.NextInt64(sum[i]) : 0;
+            roll[i] = sum[i] > 0 ? _rng.NextInt64(sum[i]) : 0;
 
         var isWinner = new bool[5];
         var isLoser = new bool[5];
@@ -288,84 +297,84 @@ public sealed class EventEngine
     /// <summary>Find an item for a player (called on level-up).</summary>
     public async Task FindItem(string username, CancellationToken ct)
     {
-        var player = _state.Players[username]!;
-        var slot = ItemCalculator.RandomSlot(_state.Rng);
+        var player = _players[username]!;
+        var slot = ItemCalculator.RandomSlot(_rng);
         var typeName = slot.DisplayName();
         var level = 1;
 
         for (var num = 1; num <= (int)(player.Level * 1.5); num++)
         {
-            if (_state.Rng.NextDouble() < 1.0 / Math.Pow(1.4, num / 4.0))
+            if (_rng.NextDouble() < 1.0 / Math.Pow(1.4, num / 4.0))
                 level = num;
         }
 
         // Check for unique items based on level thresholds
-        if (player.Level >= 25 && _state.Rng.Next(40) < 1)
+        if (player.Level >= 25 && _rng.Next(40) < 1)
         {
-            var ulevel = 50 + _state.Rng.Next(25);
+            var ulevel = 50 + _rng.Next(25);
             if (ulevel >= level && ulevel > player.Items[ItemSlot.Helm].Level)
             {
                 await ExchangeItem(player, ItemSlot.Helm, new ItemLevel(ulevel, 'a'), ct);
                 return;
             }
         }
-        else if (player.Level >= 25 && _state.Rng.Next(40) < 1)
+        else if (player.Level >= 25 && _rng.Next(40) < 1)
         {
-            var ulevel = 50 + _state.Rng.Next(25);
+            var ulevel = 50 + _rng.Next(25);
             if (ulevel >= level && ulevel > player.Items[ItemSlot.Ring].Level)
             {
                 await ExchangeItem(player, ItemSlot.Ring, new ItemLevel(ulevel, 'h'), ct);
                 return;
             }
         }
-        else if (player.Level >= 30 && _state.Rng.Next(40) < 1)
+        else if (player.Level >= 30 && _rng.Next(40) < 1)
         {
-            var ulevel = 75 + _state.Rng.Next(25);
+            var ulevel = 75 + _rng.Next(25);
             if (ulevel >= level && ulevel > player.Items[ItemSlot.Tunic].Level)
             {
                 await ExchangeItem(player, ItemSlot.Tunic, new ItemLevel(ulevel, 'b'), ct);
                 return;
             }
         }
-        else if (player.Level >= 35 && _state.Rng.Next(40) < 1)
+        else if (player.Level >= 35 && _rng.Next(40) < 1)
         {
-            var ulevel = 100 + _state.Rng.Next(25);
+            var ulevel = 100 + _rng.Next(25);
             if (ulevel >= level && ulevel > player.Items[ItemSlot.Amulet].Level)
             {
                 await ExchangeItem(player, ItemSlot.Amulet, new ItemLevel(ulevel, 'c'), ct);
                 return;
             }
         }
-        else if (player.Level >= 40 && _state.Rng.Next(40) < 1)
+        else if (player.Level >= 40 && _rng.Next(40) < 1)
         {
-            var ulevel = 150 + _state.Rng.Next(25);
+            var ulevel = 150 + _rng.Next(25);
             if (ulevel >= level && ulevel > player.Items[ItemSlot.Weapon].Level)
             {
                 await ExchangeItem(player, ItemSlot.Weapon, new ItemLevel(ulevel, 'd'), ct);
                 return;
             }
         }
-        else if (player.Level >= 45 && _state.Rng.Next(40) < 1)
+        else if (player.Level >= 45 && _rng.Next(40) < 1)
         {
-            var ulevel = 175 + _state.Rng.Next(26);
+            var ulevel = 175 + _rng.Next(26);
             if (ulevel >= level && ulevel > player.Items[ItemSlot.Weapon].Level)
             {
                 await ExchangeItem(player, ItemSlot.Weapon, new ItemLevel(ulevel, 'e'), ct);
                 return;
             }
         }
-        else if (player.Level >= 48 && _state.Rng.Next(40) < 1)
+        else if (player.Level >= 48 && _rng.Next(40) < 1)
         {
-            var ulevel = 250 + _state.Rng.Next(51);
+            var ulevel = 250 + _rng.Next(51);
             if (ulevel >= level && ulevel > player.Items[ItemSlot.Boots].Level)
             {
                 await ExchangeItem(player, ItemSlot.Boots, new ItemLevel(ulevel, 'f'), ct);
                 return;
             }
         }
-        else if (player.Level >= 52 && _state.Rng.Next(40) < 1)
+        else if (player.Level >= 52 && _rng.Next(40) < 1)
         {
-            var ulevel = 300 + _state.Rng.Next(51);
+            var ulevel = 300 + _rng.Next(51);
             if (ulevel >= level && ulevel > player.Items[ItemSlot.Weapon].Level)
             {
                 await ExchangeItem(player, ItemSlot.Weapon, new ItemLevel(ulevel, 'g'), ct);
@@ -411,19 +420,11 @@ public sealed class EventEngine
     public void DropItem(Player player, ItemSlot slot, ItemLevel level)
     {
         if (level.Level <= 0) return;
-
-        var key = $"{player.X}:{player.Y}";
-        if (!_state.MapItems.TryGetValue(key, out var items))
-        {
-            items = [];
-            _state.MapItems[key] = items;
-        }
-
-        items.Add(new MapItem
+        _mapItems.Add(player.X, player.Y, new MapItem
         {
             Type = slot,
             Level = level,
-            LastTime = _state.Clock.Now,
+            LastTime = _clock.Now,
         });
     }
 

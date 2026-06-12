@@ -6,13 +6,13 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the FIGHT command (stub, always "not eligible").</summary>
 public sealed class FightCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public FightCommand(GameState state, IChannelMessenger messenger)
+    public FightCommand(PlayerRepository players, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
     }
 
@@ -27,7 +27,7 @@ public sealed class FightCommand
             return;
         }
 
-        if (_state.Players[ctx.Args[0]] is null)
+        if (_players[ctx.Args[0]] is null)
         {
             await _messenger.SendToUser(nick, $"No such username {ctx.Args[0]}.", ct);
             return;

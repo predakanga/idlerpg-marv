@@ -6,13 +6,13 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the DEL command.</summary>
 public sealed class DelCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public DelCommand(GameState state, IChannelMessenger messenger)
+    public DelCommand(PlayerRepository players, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
     }
 
@@ -20,7 +20,7 @@ public sealed class DelCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to DEL.", ct);
             return;
@@ -32,13 +32,13 @@ public sealed class DelCommand
             return;
         }
 
-        if (_state.Players[ctx.Args[0]] is null)
+        if (_players[ctx.Args[0]] is null)
         {
             await _messenger.SendToUser(nick, $"No such account {ctx.Args[0]}.", ct);
             return;
         }
 
-        _state.Players.Remove(ctx.Args[0]);
+        _players.Remove(ctx.Args[0]);
         await _messenger.SendToChannel($"Account {ctx.Args[0]} removed by {ctx.Sender.Hostmask}.", ct);
     }
 }

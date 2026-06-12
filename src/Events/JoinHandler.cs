@@ -9,33 +9,37 @@ namespace Marv.Plugins.IdleRpg.Events;
 /// <summary>Handles a user joining the game channel.</summary>
 public sealed class JoinHandler
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IGameClock _clock;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly IChannelMessenger _messenger;
     private readonly ChannelTracker _channelTracker;
     private readonly NetsplitTracker _netsplitTracker;
+    private readonly GameClock _gameClock;
 
     /// <summary>Creates a new instance.</summary>
-    public JoinHandler(GameState state, IdleRpgConfig config, IBot bot, IChannelMessenger messenger, ChannelTracker channelTracker, NetsplitTracker netsplitTracker)
+    public JoinHandler(PlayerRepository players, IGameClock clock, IdleRpgConfig config, IBot bot, IChannelMessenger messenger, ChannelTracker channelTracker, NetsplitTracker netsplitTracker, GameClock gameClock)
     {
-        _state = state;
+        _players = players;
+        _clock = clock;
         _config = config;
         _bot = bot;
         _messenger = messenger;
         _channelTracker = channelTracker;
         _netsplitTracker = netsplitTracker;
+        _gameClock = gameClock;
     }
 
     /// <summary>Handles a user joining the game channel.</summary>
     public async Task Handle(UserJoinedEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;
-        _channelTracker.TrackJoin(nick, _state.Clock.Now);
+        _channelTracker.TrackJoin(nick, _clock.Now);
 
         if (nick == _bot.Self.Nick)
         {
-            _state.LastTime = _state.Clock.Now;
+            _gameClock.InitializeTickTime();
             if (_netsplitTracker.HasPrevOnline)
                 await AutoLoginFromWho(ct);
             return;
@@ -48,10 +52,10 @@ public sealed class JoinHandler
             if (splitInfo is not null)
             {
                 _netsplitTracker.RemoveSplit(hostmask);
-                if (_state.Players[splitInfo.Value.Account] is not null)
+                if (_players[splitInfo.Value.Account] is not null)
                 {
-                    _state.Players.SetOnline(splitInfo.Value.Account, nick, hostmask);
-                    _state.Players[splitInfo.Value.Account]!.LastLogin = _state.Clock.Now;
+                    _players.SetOnline(splitInfo.Value.Account, nick, hostmask);
+                    _players[splitInfo.Value.Account]!.LastLogin = _clock.Now;
                     if (_config.VoiceOnLogin)
                         await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
                 }
@@ -62,12 +66,12 @@ public sealed class JoinHandler
         if (_config.AutoLogin)
         {
             var hostmask = evt.User.Hostmask;
-            foreach (var player in _state.Players.All)
+            foreach (var player in _players.All)
             {
                 if (player.UserHost == hostmask && !player.Online)
                 {
-                    _state.Players.SetOnline(player.Name, nick, hostmask);
-                    player.LastLogin = _state.Clock.Now;
+                    _players.SetOnline(player.Name, nick, hostmask);
+                    player.LastLogin = _clock.Now;
                     if (_config.VoiceOnLogin)
                         await _bot.GiveVoiceAsync(_config.BotChan, nick, ct);
 
@@ -100,11 +104,11 @@ public sealed class JoinHandler
             if (charName is null)
                 continue;
 
-            if (_state.Players[charName] is not { } player)
+            if (_players[charName] is not { } player)
                 continue;
 
-            _state.Players.SetOnline(charName, whoNick, $"{whoNick}!{userHost}");
-            player.LastLogin = _state.Clock.Now;
+            _players.SetOnline(charName, whoNick, $"{whoNick}!{userHost}");
+            player.LastLogin = _clock.Now;
             loggedIn.Add(whoNick);
 
             if (_config.SendUserList)

@@ -15,7 +15,7 @@ public class JoinHandlerTests
 {
     private readonly IBot _bot;
     private readonly IdleRpgConfig _config;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly TestGameClock _testClock;
     private readonly ChannelTracker _channelTracker;
     private readonly NetsplitTracker _netsplitTracker;
@@ -36,19 +36,21 @@ public class JoinHandlerTests
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
 
         _testClock = new TestGameClock();
-        _state = new GameState
-        {
-            Clock = _testClock,
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        var rng = new Random(42);
+        var mapItems = new MapItemManager();
+        _repo = new PlayerRepository();
 
-        var messenger = new ChannelMessenger(_bot, _config, _state.ModLog, _state);
+        var messenger = new ChannelMessenger(_bot, _config, new ModifierLog(null));
         _channelTracker = new ChannelTracker();
         _netsplitTracker = new NetsplitTracker();
-        _handler = new JoinHandler(_state, _config, _bot, messenger, _channelTracker, _netsplitTracker);
+
+        var eventEngine = new EventEngine(_repo, _testClock, rng, mapItems, _config, messenger, [], []);
+        var combatEngine = new CombatEngine(_repo, _bot, rng, "IdleBot", _config, messenger);
+        var movementEngine = new MovementEngine(_repo, _testClock, rng, mapItems, _config, combatEngine, eventEngine, messenger);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, _config, messenger, []);
+        var gameClock = new GameClock(_repo, _testClock, levelCalc, rng, mapItems, _config, _bot, "IdleBot", messenger, _channelTracker, Substitute.For<Marv.Plugins.IdleRpg.Persistence.IPlayerStore>(), eventEngine, combatEngine, movementEngine, questEngine);
+
+        _handler = new JoinHandler(_repo, _testClock, _config, _bot, messenger, _channelTracker, _netsplitTracker, gameClock);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -83,7 +85,7 @@ public class JoinHandlerTests
     [Fact]
     public async Task NetsplitRejoin_RestoresPlayer()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "OldNick", Online = false,
             UserHost = "OldNick!u@split.host", Level = 10, Class = "Warrior",
@@ -98,7 +100,7 @@ public class JoinHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Online);
+        Assert.True(_repo["Hero"]!.Online);
         Assert.Null(_netsplitTracker.TryGetSplit("OldNick!u@split.host"));
         await _bot.Received(1).GiveVoiceAsync("#test", "Hero", Arg.Any<CancellationToken>());
     }
@@ -106,7 +108,7 @@ public class JoinHandlerTests
     [Fact]
     public async Task AutoLogin_MatchesByHostmask()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "OldNick", Online = false,
             UserHost = "NewNick!u@my.host", Level = 5, Class = "Mage", Next = 5000,
@@ -120,20 +122,20 @@ public class JoinHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Online);
-        Assert.Equal("NewNick", _state.Players["Hero"]!.Nick);
+        Assert.True(_repo["Hero"]!.Online);
+        Assert.Equal("NewNick", _repo["Hero"]!.Nick);
         await _bot.Received(1).GiveVoiceAsync("#test", "NewNick", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task BotSelf_WhoAutoLogin_MatchesPrevOnline()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "OldNick", Online = true,
             UserHost = "OldNick!user@hero.host", Level = 5, Class = "Mage", Next = 5000,
         });
-        _netsplitTracker.SnapshotOnlinePlayers(_state.Players);
+        _netsplitTracker.SnapshotOnlinePlayers(_repo);
 
         _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
@@ -152,9 +154,9 @@ public class JoinHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Online);
-        Assert.Equal("HeroNick", _state.Players["Hero"]!.Nick);
-        Assert.Equal("HeroNick!user@hero.host", _state.Players["Hero"]!.UserHost);
+        Assert.True(_repo["Hero"]!.Online);
+        Assert.Equal("HeroNick", _repo["Hero"]!.Nick);
+        Assert.Equal("HeroNick!user@hero.host", _repo["Hero"]!.UserHost);
         Assert.False(_netsplitTracker.HasPrevOnline);
 
         await _bot.Received().SetModeAsync("#test", "+v", "HeroNick", Arg.Any<CancellationToken>());
@@ -182,10 +184,10 @@ public class JoinHandlerTests
     {
         _config.ModesPerLine = 2;
 
-        _state.Players.Add(new Player { Name = "Hero1", Level = 1, Class = "A", Next = 100, Online = true, Nick = "N1", UserHost = "N1!u1@h1" });
-        _state.Players.Add(new Player { Name = "Hero2", Level = 2, Class = "B", Next = 200, Online = true, Nick = "N2", UserHost = "N2!u2@h2" });
-        _state.Players.Add(new Player { Name = "Hero3", Level = 3, Class = "C", Next = 300, Online = true, Nick = "N3", UserHost = "N3!u3@h3" });
-        _netsplitTracker.SnapshotOnlinePlayers(_state.Players);
+        _repo.Add(new Player { Name = "Hero1", Level = 1, Class = "A", Next = 100, Online = true, Nick = "N1", UserHost = "N1!u1@h1" });
+        _repo.Add(new Player { Name = "Hero2", Level = 2, Class = "B", Next = 200, Online = true, Nick = "N2", UserHost = "N2!u2@h2" });
+        _repo.Add(new Player { Name = "Hero3", Level = 3, Class = "C", Next = 300, Online = true, Nick = "N3", UserHost = "N3!u3@h3" });
+        _netsplitTracker.SnapshotOnlinePlayers(_repo);
 
         _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
@@ -204,9 +206,9 @@ public class JoinHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero1"]!.Online);
-        Assert.True(_state.Players["Hero2"]!.Online);
-        Assert.True(_state.Players["Hero3"]!.Online);
+        Assert.True(_repo["Hero1"]!.Online);
+        Assert.True(_repo["Hero2"]!.Online);
+        Assert.True(_repo["Hero3"]!.Online);
 
         await _bot.Received(2).SetModeAsync("#test", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _bot.Received().SendMessageAsync("#test",
@@ -217,12 +219,12 @@ public class JoinHandlerTests
     [Fact]
     public async Task BotSelf_WhoAutoLogin_UnmatchedUsersIgnored()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "OldNick", Online = true,
             UserHost = "OldNick!user@hero.host", Level = 5, Class = "Mage", Next = 5000,
         });
-        _netsplitTracker.SnapshotOnlinePlayers(_state.Players);
+        _netsplitTracker.SnapshotOnlinePlayers(_repo);
 
         _bot.SendAndAwaitAsync(Arg.Any<IrcMessage>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<IrcMessage>>(
@@ -241,7 +243,7 @@ public class JoinHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.False(_state.Players["Hero"]!.Online);
+        Assert.False(_repo["Hero"]!.Online);
         Assert.False(_netsplitTracker.HasPrevOnline);
 
         await _bot.DidNotReceive().SetModeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -251,7 +253,7 @@ public class JoinHandlerTests
 public class QuitHandlerTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly TestGameClock _testClock;
     private readonly ChannelTracker _channelTracker;
     private readonly NetsplitTracker _netsplitTracker;
@@ -272,20 +274,14 @@ public class QuitHandlerTests
         var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
 
         _testClock = new TestGameClock();
-        _state = new GameState
-        {
-            Clock = _testClock,
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        var rng = new Random(42);
+        _repo = new PlayerRepository();
 
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
         _channelTracker = new ChannelTracker();
         _netsplitTracker = new NetsplitTracker();
-        var questEngine = new QuestEngine(_state, config, messenger, []);
-        _handler = new QuitHandler(_state, config, _bot, questEngine, penaltyCalc, _channelTracker, _netsplitTracker);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, []);
+        _handler = new QuitHandler(_repo, _testClock, config, _bot, "IdleBot", questEngine, penaltyCalc, _channelTracker, _netsplitTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -299,7 +295,7 @@ public class QuitHandlerTests
     [Fact]
     public async Task AppliesPenalty()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true, Level = 5, Next = 5000,
         });
@@ -313,14 +309,14 @@ public class QuitHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Next > 5000);
+        Assert.True(_repo["Hero"]!.Next > 5000);
         Assert.False(_channelTracker.IsOnChannel("HeroNick"));
     }
 
     [Fact]
     public async Task NetsplitDetected_DoesNotPenalize()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true,
             UserHost = "HeroNick!u@host", Level = 5, Next = 5000,
@@ -335,14 +331,14 @@ public class QuitHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.Equal(5000, _state.Players["Hero"]!.Next);
+        Assert.Equal(5000, _repo["Hero"]!.Next);
         Assert.NotNull(_netsplitTracker.TryGetSplit("HeroNick!u@host"));
     }
 
     [Fact]
     public void CheckSplits_ExpiresOldSplits()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true, Level = 5, Next = 5000,
         });
@@ -351,14 +347,14 @@ public class QuitHandlerTests
         _handler.CheckSplits();
 
         Assert.Null(_netsplitTracker.TryGetSplit("HeroNick!u@host"));
-        Assert.True(_state.Players["Hero"]!.Next > 5000);
+        Assert.True(_repo["Hero"]!.Next > 5000);
     }
 }
 
 public class PartHandlerTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly TestGameClock _testClock;
     private readonly ChannelTracker _channelTracker;
     private readonly PartHandler _handler;
@@ -375,19 +371,13 @@ public class PartHandlerTests
         var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
 
         _testClock = new TestGameClock();
-        _state = new GameState
-        {
-            Clock = _testClock,
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        var rng = new Random(42);
+        _repo = new PlayerRepository();
 
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
         _channelTracker = new ChannelTracker();
-        var questEngine = new QuestEngine(_state, config, messenger, []);
-        _handler = new PartHandler(_state, questEngine, penaltyCalc, _bot, _channelTracker);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, []);
+        _handler = new PartHandler(_repo, questEngine, penaltyCalc, _bot, _channelTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -408,7 +398,7 @@ public class PartHandlerTests
     [Fact]
     public async Task AppliesPenaltyAndNotifies()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true, Level = 5, Next = 5000,
         });
@@ -422,7 +412,7 @@ public class PartHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Next > 5000);
+        Assert.True(_repo["Hero"]!.Next > 5000);
         Assert.False(_channelTracker.IsOnChannel("HeroNick"));
         await _bot.Received(1).SendNoticeAsync("HeroNick", Arg.Is<string>(s => s.Contains("Penalty")), Arg.Any<CancellationToken>());
     }
@@ -431,7 +421,7 @@ public class PartHandlerTests
 public class NickChangeHandlerTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly TestGameClock _testClock;
     private readonly ChannelTracker _channelTracker;
     private readonly NickChangeHandler _handler;
@@ -448,19 +438,13 @@ public class NickChangeHandlerTests
         var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
 
         _testClock = new TestGameClock();
-        _state = new GameState
-        {
-            Clock = _testClock,
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        var rng = new Random(42);
+        _repo = new PlayerRepository();
 
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
         _channelTracker = new ChannelTracker();
-        var questEngine = new QuestEngine(_state, config, messenger, []);
-        _handler = new NickChangeHandler(_state, _bot, questEngine, penaltyCalc, _channelTracker);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, []);
+        _handler = new NickChangeHandler(_repo, _bot, "IdleBot", questEngine, penaltyCalc, _channelTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -474,7 +458,7 @@ public class NickChangeHandlerTests
     [Fact]
     public async Task UpdatesNickAndPenalizes()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "OldNick", Online = true,
             UserHost = "OldNick!u@host", Level = 5, Next = 5000,
@@ -489,8 +473,8 @@ public class NickChangeHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.Equal("NewNick", _state.Players["Hero"]!.Nick);
-        Assert.True(_state.Players["Hero"]!.Next > 5000);
+        Assert.Equal("NewNick", _repo["Hero"]!.Nick);
+        Assert.True(_repo["Hero"]!.Next > 5000);
         Assert.True(_channelTracker.IsOnChannel("NewNick"));
         Assert.False(_channelTracker.IsOnChannel("OldNick"));
     }
@@ -499,7 +483,7 @@ public class NickChangeHandlerTests
 public class KickHandlerTests
 {
     private readonly IBot _bot;
-    private readonly GameState _state;
+    private readonly PlayerRepository _repo;
     private readonly TestGameClock _testClock;
     private readonly ChannelTracker _channelTracker;
     private readonly KickHandler _handler;
@@ -516,19 +500,13 @@ public class KickHandlerTests
         var penaltyCalc = new PenaltyCalculator(levelCalc, config.RpBase, config.LimitPen);
 
         _testClock = new TestGameClock();
-        _state = new GameState
-        {
-            Clock = _testClock,
-            Players = new PlayerRepository(),
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(null),
-            PrimNick = "IdleBot",
-        };
+        var rng = new Random(42);
+        _repo = new PlayerRepository();
 
-        var messenger = new ChannelMessenger(_bot, config, _state.ModLog, _state);
+        var messenger = new ChannelMessenger(_bot, config, new ModifierLog(null));
         _channelTracker = new ChannelTracker();
-        var questEngine = new QuestEngine(_state, config, messenger, []);
-        _handler = new KickHandler(_state, questEngine, penaltyCalc, _bot, _channelTracker);
+        var questEngine = new QuestEngine(_repo, _testClock, levelCalc, rng, config, messenger, []);
+        _handler = new KickHandler(_repo, questEngine, penaltyCalc, _bot, _channelTracker);
     }
 
     private static IUser MakeUser(string nick, string hostmask)
@@ -549,7 +527,7 @@ public class KickHandlerTests
     [Fact]
     public async Task AppliesPenalty()
     {
-        _state.Players.Add(new Player
+        _repo.Add(new Player
         {
             Name = "Hero", Nick = "HeroNick", Online = true, Level = 5, Next = 5000,
         });
@@ -564,7 +542,7 @@ public class KickHandlerTests
         };
         await _handler.Handle(evt, CancellationToken.None);
 
-        Assert.True(_state.Players["Hero"]!.Next > 5000);
+        Assert.True(_repo["Hero"]!.Next > 5000);
         Assert.False(_channelTracker.IsOnChannel("HeroNick"));
     }
 }

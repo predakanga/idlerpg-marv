@@ -56,13 +56,13 @@ public sealed class QuestEngine
 Callers that currently read `_state.Quest` receive `QuestEngine`
 (or just the `Quest` reference) instead.
 
-#### `MapItems` → `MapItemCollection`
+#### `MapItems` → `MapItemManager`
 
-Create a small `src/Services/MapItemCollection.cs` that wraps
+Create a small `src/Services/MapItemManager.cs` that wraps
 `Dictionary<string, List<MapItem>>`:
 
 ```csharp
-public sealed class MapItemCollection
+public sealed class MapItemManager
 {
     public List<MapItem>? GetAt(int x, int y);
     public void Add(int x, int y, MapItem item);
@@ -103,15 +103,15 @@ These are internal bookkeeping for the tick loop. Move them to
 `GameClock` as private fields. They are not accessed outside
 `GameClock`.
 
-#### `PrimNick` → config or `IBot.Self.Nick`
+#### `PrimNick` → `IBot.Self.Nick`
 
 `PrimNick` is set from `bot.Self.Nick` in the constructor and used for:
-- Bot-as-opponent in combat (use `_bot.Self.Nick` or pass from config)
-- Nick reclaim attempts (use `_bot.Self.Nick`)
-- Netsplit tracking (pass explicitly)
+- Bot-as-opponent in combat
+- Nick reclaim attempts
+- Netsplit tracking
 
-Remove the field; callers use `_config.BotNick` (if added to config)
-or `_bot.Self.Nick` directly.
+Remove the field; callers use `_bot.Self.Nick` directly (passed as a
+constructor parameter where `IBot` is not already available).
 
 #### `Rng` → injected `Random`
 

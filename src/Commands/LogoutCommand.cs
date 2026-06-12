@@ -7,15 +7,15 @@ namespace Marv.Plugins.IdleRpg.Commands;
 /// <summary>Handles the LOGOUT command.</summary>
 public sealed class LogoutCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly QuestEngine _quest;
     private readonly PenaltyCalculator _penaltyCalc;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public LogoutCommand(GameState state, QuestEngine quest, PenaltyCalculator penaltyCalc, IChannelMessenger messenger)
+    public LogoutCommand(PlayerRepository players, QuestEngine quest, PenaltyCalculator penaltyCalc, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _quest = quest;
         _penaltyCalc = penaltyCalc;
         _messenger = messenger;
@@ -25,7 +25,7 @@ public sealed class LogoutCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var player = _state.Players.FindByNick(nick);
+        var player = _players.FindByNick(nick);
 
         if (player is null)
         {
@@ -37,7 +37,7 @@ public sealed class LogoutCommand
         var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Logout, player.Level);
         player.PenLogout += pen;
         player.Next += pen;
-        _state.Players.SetOffline(player.Name);
+        _players.SetOffline(player.Name);
         await _messenger.NoticeUser(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for LOGOUT command.", ct);
     }
 }

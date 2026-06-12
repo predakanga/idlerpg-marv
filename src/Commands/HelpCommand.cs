@@ -6,14 +6,14 @@ namespace Marv.Plugins.IdleRpg.Commands;
 /// <summary>Handles the HELP command.</summary>
 public sealed class HelpCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public HelpCommand(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
+    public HelpCommand(PlayerRepository players, IdleRpgConfig config, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _config = config;
         _messenger = messenger;
     }
@@ -22,7 +22,7 @@ public sealed class HelpCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var player = _state.Players.FindByNick(nick);
+        var player = _players.FindByNick(nick);
 
         if (!(player?.IsAdmin ?? false))
         {

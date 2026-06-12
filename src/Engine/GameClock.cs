@@ -11,9 +11,14 @@ namespace Marv.Plugins.IdleRpg.Engine;
 /// </summary>
 public sealed class GameClock
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IGameClock _clock;
+    private readonly LevelCalculator _levelCalc;
+    private readonly Random _rng;
+    private readonly MapItemManager _mapItems;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
+    private readonly string _botNick;
     private readonly IChannelMessenger _messenger;
     private readonly ChannelTracker _channelTracker;
     private readonly IPlayerStore _playerStore;
@@ -22,11 +27,20 @@ public sealed class GameClock
     private readonly MovementEngine _movement;
     private readonly QuestEngine _quest;
 
+    private long _rpReport;
+    private long _oldRpReport;
+    private long _lastTime = 1;
+
     /// <summary>Creates a new game clock.</summary>
     public GameClock(
-        GameState state,
+        PlayerRepository players,
+        IGameClock clock,
+        LevelCalculator levelCalc,
+        Random rng,
+        MapItemManager mapItems,
         IdleRpgConfig config,
         IBot bot,
+        string botNick,
         IChannelMessenger messenger,
         ChannelTracker channelTracker,
         IPlayerStore playerStore,
@@ -35,9 +49,14 @@ public sealed class GameClock
         MovementEngine movement,
         QuestEngine quest)
     {
-        _state = state;
+        _players = players;
+        _clock = clock;
+        _levelCalc = levelCalc;
+        _rng = rng;
+        _mapItems = mapItems;
         _config = config;
         _bot = bot;
+        _botNick = botNick;
         _messenger = messenger;
         _channelTracker = channelTracker;
         _playerStore = playerStore;
@@ -47,29 +66,36 @@ public sealed class GameClock
         _quest = quest;
     }
 
+    /// <summary>Initializes the tick timer (called when the bot joins the channel).</summary>
+    public void InitializeTickTime() => _lastTime = _clock.Now;
+
+    /// <summary>Resets the registration rate limiter (called each tick).</summary>
+    public Action? OnTickStarted { get; set; }
+
     /// <summary>Runs one game tick.</summary>
     public async Task Tick(CancellationToken ct)
     {
-        _state.LastReg = 0;
-        var online = _state.Players.OnlineCount;
+        OnTickStarted?.Invoke();
+        var online = _players.OnlineCount;
         if (online == 0) return;
 
-        var onlineEvil = _state.Players.OnlinePlayers.Count(p => p.Alignment == Alignment.Evil);
-        var onlineGood = _state.Players.OnlinePlayers.Count(p => p.Alignment == Alignment.Good);
+        var onlineEvil = _players.OnlinePlayers.Count(p => p.Alignment == Alignment.Evil);
+        var onlineGood = _players.OnlinePlayers.Count(p => p.Alignment == Alignment.Good);
 
         // Random events
         await TriggerRandomEvents(online, onlineEvil, onlineGood, ct);
 
-        // Movement and collision fights
-        await _movement.MovePlayers(ct);
+        // Movement and collision fights (skip until first tick completes)
+        if (_lastTime > 1)
+            await _movement.MovePlayers(_quest.Quest, ct);
 
         // Process map items (degrade over time)
         ProcessItems();
 
         // Quest management
-        if (_state.Quest.State == QuestState.TimedActive)
+        if (_quest.Quest.State == QuestState.TimedActive)
             await _quest.CheckTimedQuestCompletion(ct);
-        else if (_state.Quest.State == QuestState.Inactive && _state.Clock.Now > _state.Quest.QTime)
+        else if (_quest.Quest.State == QuestState.Inactive && _clock.Now > _quest.Quest.QTime)
             await _quest.TryStartQuest(ct);
 
         // Periodic reports
@@ -81,33 +107,32 @@ public sealed class GameClock
 
     private async Task TriggerRandomEvents(int online, int onlineEvil, int onlineGood, CancellationToken ct)
     {
-        var rng = _state.Rng;
         var sc = _config.SelfClock;
 
         if (!_config.NoScale)
         {
-            if (rng.NextDouble() * (20.0 * 86400 / sc) < online) await _events.HandOfGod(ct);
-            if (rng.NextDouble() * (24.0 * 86400 / sc) < online) await _combat.TeamBattle(ct);
-            if (rng.NextDouble() * (8.0 * 86400 / sc) < online) await _events.Calamity(ct);
-            if (rng.NextDouble() * (4.0 * 86400 / sc) < online) await _events.Godsend(ct);
+            if (_rng.NextDouble() * (20.0 * 86400 / sc) < online) await _events.HandOfGod(ct);
+            if (_rng.NextDouble() * (24.0 * 86400 / sc) < online) await _combat.TeamBattle(ct);
+            if (_rng.NextDouble() * (8.0 * 86400 / sc) < online) await _events.Calamity(ct);
+            if (_rng.NextDouble() * (4.0 * 86400 / sc) < online) await _events.Godsend(ct);
         }
         else
         {
-            if (rng.Next(4000) < 1) await _events.HandOfGod(ct);
-            if (rng.Next(4000) < 1) await _combat.TeamBattle(ct);
-            if (rng.Next(4000) < 1) await _events.Calamity(ct);
-            if (rng.Next(2000) < 1) await _events.Godsend(ct);
+            if (_rng.Next(4000) < 1) await _events.HandOfGod(ct);
+            if (_rng.Next(4000) < 1) await _combat.TeamBattle(ct);
+            if (_rng.Next(4000) < 1) await _events.Calamity(ct);
+            if (_rng.Next(2000) < 1) await _events.Godsend(ct);
         }
 
-        if (rng.NextDouble() * (8.0 * 86400 / sc) < onlineEvil) await _events.Evilness(ct);
-        if (rng.NextDouble() * (12.0 * 86400 / sc) < onlineGood) await _events.Goodness(ct);
-        if (rng.NextDouble() * (10.0 * 86400 / sc) < 1) await _events.War(ct);
+        if (_rng.NextDouble() * (8.0 * 86400 / sc) < onlineEvil) await _events.Evilness(ct);
+        if (_rng.NextDouble() * (12.0 * 86400 / sc) < onlineGood) await _events.Goodness(ct);
+        if (_rng.NextDouble() * (10.0 * 86400 / sc) < 1) await _events.War(ct);
     }
 
     private async Task PeriodicTasks(int online, CancellationToken ct)
     {
-        var report = _state.RpReport;
-        var oldReport = _state.OldRpReport;
+        var report = _rpReport;
+        var oldReport = _oldRpReport;
 
         // Write quest file every 2 minutes
         if (report % 120 < oldReport % 120 && _config.WriteQuestFile)
@@ -116,7 +141,7 @@ public sealed class GameClock
         // Top players report every 10 hours
         if (report > 0 && report % 36000 < oldReport % 36000)
         {
-            var sorted = _state.Players.All
+            var sorted = _players.All
                 .OrderByDescending(p => p.Level)
                 .ThenBy(p => p.Next)
                 .ToList();
@@ -137,13 +162,13 @@ public sealed class GameClock
             await _bot.SetTopicAsync(_config.BotChan, $"{_config.HelpUrl} {top}", ct);
 
             // Backup
-            DatabaseBackup.Backup(_config.DbFile, _config.ItemDbFile, _state.Clock.Now);
+            DatabaseBackup.Backup(_config.DbFile, _config.ItemDbFile, _clock.Now);
         }
 
         // Hourly: challenge level 45+ player, remove bans
         if (report % 3600 < oldReport % 3600 && report > 0)
         {
-            var highLevel = _state.Players.OnlinePlayers
+            var highLevel = _players.OnlinePlayers
                 .Where(p => p.Level > 44)
                 .Select(p => p.Name)
                 .ToList();
@@ -151,7 +176,7 @@ public sealed class GameClock
             if (highLevel.Count > 0 &&
                 (double)highLevel.Count / online > 0.15)
             {
-                await _combat.ChallengeOpp(highLevel[_state.Rng.Next(highLevel.Count)], ct);
+                await _combat.ChallengeOpp(highLevel[_rng.Next(highLevel.Count)], ct);
             }
 
             // Remove accumulated bans
@@ -164,12 +189,12 @@ public sealed class GameClock
         // Every 30 minutes: try to reclaim primary nick
         if (report % 1800 < oldReport % 1800)
         {
-            if (_bot.Self.Nick != _state.PrimNick)
-                await _bot.ChangeNickAsync(_state.PrimNick, ct);
+            if (_bot.Self.Nick != _botNick)
+                await _bot.ChangeNickAsync(_botNick, ct);
         }
 
         // Every 10 minutes in pause mode: warn
-        if (report % 600 < oldReport % 600 && _state.PauseMode)
+        if (report % 600 < oldReport % 600 && _config.PauseMode)
         {
             await _messenger.SendToChannel("WARNING: Cannot write database in PAUSE mode!", ct);
         }
@@ -177,12 +202,12 @@ public sealed class GameClock
 
     private async Task ProcessLevels(CancellationToken ct)
     {
-        if (_state.LastTime == 1) return;
+        if (_lastTime == 1) return;
 
-        var curTime = _state.Clock.Now;
-        var elapsed = curTime - _state.LastTime;
+        var curTime = _clock.Now;
+        var elapsed = curTime - _lastTime;
 
-        foreach (var player in _state.Players.OnlinePlayers.ToList())
+        foreach (var player in _players.OnlinePlayers.ToList())
         {
             if (string.IsNullOrEmpty(player.Nick))
                 continue;
@@ -195,7 +220,7 @@ public sealed class GameClock
 
             if (player.Next < 1)
             {
-                var ttl = _state.LevelCalc.Ttl(player.Level);
+                var ttl = _levelCalc.Ttl(player.Level);
                 player.Level++;
                 player.Next += ttl;
 
@@ -207,27 +232,27 @@ public sealed class GameClock
         }
 
         // Save database every 60 seconds
-        if (!_state.PauseMode && _state.RpReport % 60 < _state.OldRpReport % 60)
+        if (!_config.PauseMode && _rpReport % 60 < _oldRpReport % 60)
         {
-            _playerStore.Save(_state.Players.ToDictionary());
+            _playerStore.Save(_players.ToDictionary());
         }
 
-        _state.OldRpReport = _state.RpReport;
-        _state.RpReport += elapsed;
-        _state.LastTime = curTime;
+        _oldRpReport = _rpReport;
+        _rpReport += elapsed;
+        _lastTime = curTime;
     }
 
     private void ProcessItems()
     {
-        var curTime = _state.Clock.Now;
+        var curTime = _clock.Now;
         var toRemove = new List<string>();
 
-        foreach (var (key, items) in _state.MapItems)
+        foreach (var (key, items) in _mapItems.All)
         {
             for (var i = items.Count - 1; i >= 0; i--)
             {
                 var item = items[i];
-                var ttl = (long)(_config.RpItemBase * _state.LevelCalc.Ttl(item.Level.Level) / 600.0);
+                var ttl = (long)(_config.RpItemBase * _levelCalc.Ttl(item.Level.Level) / 600.0);
                 if (ttl <= 0) ttl = 1;
 
                 if (item.LastTime + ttl <= curTime)
@@ -244,6 +269,11 @@ public sealed class GameClock
         }
 
         foreach (var key in toRemove)
-            _state.MapItems.Remove(key);
+        {
+            // Parse key back to coordinates to use CleanupEmpty
+            var parts = key.Split(':');
+            if (parts.Length == 2 && int.TryParse(parts[0], out var x) && int.TryParse(parts[1], out var y))
+                _mapItems.CleanupEmpty(x, y);
+        }
     }
 }

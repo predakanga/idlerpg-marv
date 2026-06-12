@@ -10,6 +10,7 @@ using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Persistence;
 using Marv.Plugins.IdleRpg.Security;
 using Marv.Plugins.IdleRpg.Services;
+using Marv.Core;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -80,98 +81,97 @@ public class IdleRpgPlugin : MarvPlugin
         IBot bot,
         IPluginActivator activator,
         ILoggerFactory loggerFactory,
-        IOptionsMonitor<IdleRpgConfig> configMonitor)
+        IOptionsMonitor<IdleRpgConfig> configMonitor,
+        IOptions<MarvConfiguration> marvConfig)
         : base(bot, activator, loggerFactory)
     {
         _configMonitor = configMonitor;
         _config = configMonitor.CurrentValue;
+        var botNick = marvConfig.Value.Nick;
 
         var clock = new SystemGameClock();
         var levelCalc = new LevelCalculator(_config.RpBase, _config.RpStep, _config.RpPenStep);
         var penaltyCalc = new PenaltyCalculator(levelCalc, _config.RpBase, _config.LimitPen);
+        var rng = new Random();
 
-        var players = File.Exists(_config.DbFile)
-            ? new TsvPlayerStore(_config.DbFile).Load()
-            : [];
-        var playerRepo = new PlayerRepository(players);
-
-        var state = new GameState
-        {
-            Clock = clock,
-            LevelCalc = levelCalc,
-            ModLog = new ModifierLog(_config.ModsFile),
-            SilentMode = _config.SilentMode,
-            PrimNick = bot.Self.Nick,
-            Players = playerRepo,
-        };
-
-        var passwords = new PasswordService();
-        var messenger = new ChannelMessenger(bot, _config, state.ModLog, state);
-        var channelTracker = new ChannelTracker();
-        var netsplitTracker = new NetsplitTracker();
         var playerStore = new TsvPlayerStore(_config.DbFile);
         var itemStore = new TsvItemStore(_config.ItemDbFile);
+
+        var players = File.Exists(_config.DbFile) ? playerStore.Load() : [];
+        var repo = new PlayerRepository(players);
+
+        var mapItems = new MapItemManager(
+            File.Exists(_config.ItemDbFile) ? itemStore.Load(clock.Now) : null);
+
+        var passwords = new PasswordService();
+        var modLog = new ModifierLog(_config.ModsFile);
+        var messenger = new ChannelMessenger(bot, _config, modLog);
+        var channelTracker = new ChannelTracker();
+        var netsplitTracker = new NetsplitTracker();
         var eventTexts = EventTextLoader.Load(_config.EventsFile);
-        var questEngine = new QuestEngine(state, _config, messenger, eventTexts.Quests);
-        var eventEngine = new EventEngine(state, _config, messenger, eventTexts.Calamities, eventTexts.Godsends);
-        var combatEngine = new CombatEngine(state, _config, messenger);
-        var movementEngine = new MovementEngine(state, _config, combatEngine, eventEngine, messenger);
+
+        // Engines
+        var questEngine = new QuestEngine(repo, clock, levelCalc, rng, _config, messenger, eventTexts.Quests);
+        var eventEngine = new EventEngine(repo, clock, rng, mapItems, _config, messenger, eventTexts.Calamities, eventTexts.Godsends);
+        var combatEngine = new CombatEngine(repo, bot, rng, botNick, _config, messenger);
+        var movementEngine = new MovementEngine(repo, clock, rng, mapItems, _config, combatEngine, eventEngine, messenger);
+
+        // Game clock (owns tick bookkeeping)
+        _gameClock = new GameClock(repo, clock, levelCalc, rng, mapItems, _config, bot, botNick, messenger, channelTracker, playerStore, eventEngine, combatEngine, movementEngine, questEngine);
 
         // Player commands
-        _registerCommand = new RegisterCommand(state, _config, bot, passwords, messenger, channelTracker);
-        _loginCommand = new LoginCommand(state, _config, bot, passwords, messenger, channelTracker);
-        _logoutCommand = new LogoutCommand(state, questEngine, penaltyCalc, messenger);
-        _whoamiCommand = new WhoamiCommand(state, messenger);
-        _newpassCommand = new NewpassCommand(state, passwords, messenger);
-        _alignCommand = new AlignCommand(state, messenger);
-        _removemeCommand = new RemovemeCommand(state, messenger);
-        _questCommand = new QuestCommand(state, _config, messenger);
-        _statusCommand = new StatusCommand(state, _config, messenger);
-        _helpCommand = new HelpCommand(state, _config, messenger);
-        _infoCommand = new InfoCommand(state, _config, bot, messenger);
+        _registerCommand = new RegisterCommand(repo, clock, rng, botNick, _config, bot, passwords, messenger, channelTracker);
+        _loginCommand = new LoginCommand(repo, clock, _config, bot, passwords, messenger, channelTracker);
+        _logoutCommand = new LogoutCommand(repo, questEngine, penaltyCalc, messenger);
+        _whoamiCommand = new WhoamiCommand(repo, messenger);
+        _newpassCommand = new NewpassCommand(repo, passwords, messenger);
+        _alignCommand = new AlignCommand(repo, messenger);
+        _removemeCommand = new RemovemeCommand(repo, messenger);
+        _questCommand = new QuestCommand(questEngine, clock, _config, messenger);
+        _statusCommand = new StatusCommand(repo, _config, messenger);
+        _helpCommand = new HelpCommand(repo, _config, messenger);
+        _infoCommand = new InfoCommand(repo, _registerCommand, _config, bot, messenger);
+
+        // Wire tick callback to reset registration rate limiter
+        _gameClock.OnTickStarted = _registerCommand.ResetLastReg;
 
         // Admin commands
-        _delCommand = new DelCommand(state, messenger);
-        _deloldCommand = new DeloldCommand(state, messenger);
-        _mkadminCommand = new MkadminCommand(state, _config, messenger);
-        _deladminCommand = new DeladminCommand(state, _config, messenger);
-        _hogCommand = new HogCommand(state, eventEngine, messenger);
-        _chpassCommand = new ChpassCommand(state, passwords, messenger);
-        _chuserCommand = new ChuserCommand(state, messenger);
-        _chclassCommand = new ChclassCommand(state, messenger);
-        _pushCommand = new PushCommand(state, messenger);
-        _pauseCommand = new PauseCommand(state, messenger);
-        _silentCommand = new SilentCommand(state, messenger);
-        _backupCommand = new BackupCommand(state, _config, messenger);
-        _reloaddbCommand = new ReloaddbCommand(state, playerStore, messenger);
-        _dieCommand = new DieCommand(state, bot, playerStore, messenger);
-        _restartCommand = new RestartCommand(state, bot, playerStore, messenger);
-        _jumpCommand = new JumpCommand(state, bot, playerStore, messenger);
-        _clearqCommand = new ClearqCommand(state, bot, messenger);
-        _rehashCommand = new RehashCommand(state, messenger, () => _config.CopyFrom(_configMonitor.CurrentValue));
-        _ircCommand = new IrcCommand(state, bot, messenger);
-        _topicCommand = new TopicCommand(state, _config, bot, messenger);
-        _moveCommand = new MoveCommand(state, messenger);
-        _pitCommand = new PitCommand(state, combatEngine, messenger);
-        _fightCommand = new FightCommand(state, messenger);
-        _teleportCommand = new TeleportCommand(state, messenger);
+        _delCommand = new DelCommand(repo, messenger);
+        _deloldCommand = new DeloldCommand(repo, clock, messenger);
+        _mkadminCommand = new MkadminCommand(repo, _config, messenger);
+        _deladminCommand = new DeladminCommand(repo, _config, messenger);
+        _hogCommand = new HogCommand(repo, eventEngine, messenger);
+        _chpassCommand = new ChpassCommand(repo, passwords, messenger);
+        _chuserCommand = new ChuserCommand(repo, messenger);
+        _chclassCommand = new ChclassCommand(repo, messenger);
+        _pushCommand = new PushCommand(repo, messenger);
+        _pauseCommand = new PauseCommand(repo, _config, messenger);
+        _silentCommand = new SilentCommand(repo, _config, messenger);
+        _backupCommand = new BackupCommand(repo, clock, _config, messenger);
+        _reloaddbCommand = new ReloaddbCommand(repo, _config, playerStore, messenger);
+        _dieCommand = new DieCommand(repo, bot, playerStore, messenger);
+        _restartCommand = new RestartCommand(repo, bot, playerStore, messenger);
+        _jumpCommand = new JumpCommand(repo, bot, playerStore, messenger);
+        _clearqCommand = new ClearqCommand(repo, bot, messenger);
+        _rehashCommand = new RehashCommand(repo, messenger, () => _config.CopyFrom(_configMonitor.CurrentValue));
+        _ircCommand = new IrcCommand(repo, bot, messenger);
+        _topicCommand = new TopicCommand(repo, _config, bot, messenger);
+        _moveCommand = new MoveCommand(repo, messenger);
+        _pitCommand = new PitCommand(repo, combatEngine, messenger);
+        _fightCommand = new FightCommand(repo, messenger);
+        _teleportCommand = new TeleportCommand(repo, messenger);
 
         // Event handlers
-        _joinHandler = new JoinHandler(state, _config, bot, messenger, channelTracker, netsplitTracker);
-        _quitHandler = new QuitHandler(state, _config, bot, questEngine, penaltyCalc, channelTracker, netsplitTracker);
-        _partHandler = new PartHandler(state, questEngine, penaltyCalc, bot, channelTracker);
-        _kickHandler = new KickHandler(state, questEngine, penaltyCalc, bot, channelTracker);
-        _nickChangeHandler = new NickChangeHandler(state, bot, questEngine, penaltyCalc, channelTracker);
-        _messagePenalty = new MessagePenaltyHandler(state, _config, bot, penaltyCalc, channelTracker);
-        _gameClock = new GameClock(state, _config, bot, messenger, channelTracker, playerStore, eventEngine, combatEngine, movementEngine, questEngine);
-
-        // Load item database
-        if (File.Exists(_config.ItemDbFile))
-            state.MapItems = itemStore.Load(clock.Now);
+        _joinHandler = new JoinHandler(repo, clock, _config, bot, messenger, channelTracker, netsplitTracker, _gameClock);
+        _quitHandler = new QuitHandler(repo, clock, _config, bot, botNick, questEngine, penaltyCalc, channelTracker, netsplitTracker);
+        _partHandler = new PartHandler(repo, questEngine, penaltyCalc, bot, channelTracker);
+        _kickHandler = new KickHandler(repo, questEngine, penaltyCalc, bot, channelTracker);
+        _nickChangeHandler = new NickChangeHandler(repo, bot, botNick, questEngine, penaltyCalc, channelTracker);
+        _messagePenalty = new MessagePenaltyHandler(repo, clock, _config, bot, penaltyCalc, channelTracker);
 
         // Snapshot players that were online in the previous session for WHO-based
         // auto-login on reconnect, then clear their online flags.
-        netsplitTracker.SnapshotOnlinePlayers(playerRepo);
+        netsplitTracker.SnapshotOnlinePlayers(repo);
     }
 
     // --- Player commands ---

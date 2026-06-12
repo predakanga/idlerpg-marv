@@ -7,14 +7,16 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the RELOADDB command.</summary>
 public sealed class ReloaddbCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IdleRpgConfig _config;
     private readonly IPlayerStore _playerStore;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public ReloaddbCommand(GameState state, IPlayerStore playerStore, IChannelMessenger messenger)
+    public ReloaddbCommand(PlayerRepository players, IdleRpgConfig config, IPlayerStore playerStore, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
+        _config = config;
         _playerStore = playerStore;
         _messenger = messenger;
     }
@@ -23,19 +25,19 @@ public sealed class ReloaddbCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to RELOADDB.", ct);
             return;
         }
 
-        if (!_state.PauseMode)
+        if (!_config.PauseMode)
         {
             await _messenger.SendToUser(nick, "ERROR: Can only use LOADDB while in PAUSE mode.", ct);
             return;
         }
 
-        _state.Players.ReplaceAll(_playerStore.Load());
-        await _messenger.SendToUser(nick, $"Reread player database file; {_state.Players.Count} accounts loaded.", ct);
+        _players.ReplaceAll(_playerStore.Load());
+        await _messenger.SendToUser(nick, $"Reread player database file; {_players.Count} accounts loaded.", ct);
     }
 }

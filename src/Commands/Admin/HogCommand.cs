@@ -7,14 +7,14 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the HOG (Hand of God) command.</summary>
 public sealed class HogCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly EventEngine _events;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public HogCommand(GameState state, EventEngine events, IChannelMessenger messenger)
+    public HogCommand(PlayerRepository players, EventEngine events, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _events = events;
         _messenger = messenger;
     }
@@ -23,7 +23,7 @@ public sealed class HogCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You don't have access to HOG.", ct);
             return;

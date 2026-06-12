@@ -139,6 +139,9 @@ public sealed class IdleRpgConfig
     /// <summary>Ban users who post URLs within 90 seconds of joining.</summary>
     public bool AdvertBan { get; set; }
 
+    /// <summary>Pause mode: when true, database writes are suppressed.</summary>
+    public bool PauseMode { get; set; }
+
     /// <summary>
     /// Copies all property values from another config instance onto this one,
     /// allowing in-place updates so all consumers sharing this reference see
@@ -183,5 +186,6 @@ public sealed class IdleRpgConfig
         SelfClock = source.SelfClock;
         AutoLogin = source.AutoLogin;
         AdvertBan = source.AdvertBan;
+        PauseMode = source.PauseMode;
     }
 }

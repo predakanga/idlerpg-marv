@@ -6,13 +6,13 @@ namespace Marv.Plugins.IdleRpg.Commands;
 /// <summary>Handles the REMOVEME command.</summary>
 public sealed class RemovemeCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public RemovemeCommand(GameState state, IChannelMessenger messenger)
+    public RemovemeCommand(PlayerRepository players, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
     }
 
@@ -20,7 +20,7 @@ public sealed class RemovemeCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var player = _state.Players.FindByNick(nick);
+        var player = _players.FindByNick(nick);
 
         if (player is null)
         {
@@ -30,6 +30,6 @@ public sealed class RemovemeCommand
 
         await _messenger.SendToUser(nick, $"Account {player.Name} removed.", ct);
         await _messenger.SendToChannel($"{ctx.Sender.Hostmask} removed his account, {player.Name}, the {player.Class}.", ct);
-        _state.Players.Remove(player.Name);
+        _players.Remove(player.Name);
     }
 }

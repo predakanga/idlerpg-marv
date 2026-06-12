@@ -8,14 +8,14 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the IRC command (raw IRC).</summary>
 public sealed class IrcCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IBot _bot;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public IrcCommand(GameState state, IBot bot, IChannelMessenger messenger)
+    public IrcCommand(PlayerRepository players, IBot bot, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _bot = bot;
         _messenger = messenger;
     }
@@ -24,7 +24,7 @@ public sealed class IrcCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;

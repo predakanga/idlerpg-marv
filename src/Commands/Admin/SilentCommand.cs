@@ -7,13 +7,15 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the SILENT command.</summary>
 public sealed class SilentCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public SilentCommand(GameState state, IChannelMessenger messenger)
+    public SilentCommand(PlayerRepository players, IdleRpgConfig config, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
+        _config = config;
         _messenger = messenger;
     }
 
@@ -21,7 +23,7 @@ public sealed class SilentCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to SILENT.", ct);
             return;
@@ -33,7 +35,7 @@ public sealed class SilentCommand
             return;
         }
 
-        _state.SilentMode = (SilentModeFlags)mode;
-        await _messenger.SendToUser(nick, $"SILENT_MODE set to {(int)_state.SilentMode}.", ct);
+        _config.SilentMode = (SilentModeFlags)mode;
+        await _messenger.SendToUser(nick, $"SILENT_MODE set to {(int)_config.SilentMode}.", ct);
     }
 }

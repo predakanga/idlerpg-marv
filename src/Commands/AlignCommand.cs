@@ -7,13 +7,13 @@ namespace Marv.Plugins.IdleRpg.Commands;
 /// <summary>Handles the ALIGN command.</summary>
 public sealed class AlignCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public AlignCommand(GameState state, IChannelMessenger messenger)
+    public AlignCommand(PlayerRepository players, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _messenger = messenger;
     }
 
@@ -21,7 +21,7 @@ public sealed class AlignCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var player = _state.Players.FindByNick(nick);
+        var player = _players.FindByNick(nick);
 
         if (player is null)
         {

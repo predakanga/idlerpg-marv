@@ -8,16 +8,16 @@ namespace Marv.Plugins.IdleRpg.Events;
 /// <summary>Handles a user being kicked from the channel.</summary>
 public sealed class KickHandler
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly QuestEngine _questEngine;
     private readonly PenaltyCalculator _penaltyCalc;
     private readonly IBot _bot;
     private readonly ChannelTracker _channelTracker;
 
     /// <summary>Creates a new instance.</summary>
-    public KickHandler(GameState state, QuestEngine questEngine, PenaltyCalculator penaltyCalc, IBot bot, ChannelTracker channelTracker)
+    public KickHandler(PlayerRepository players, QuestEngine questEngine, PenaltyCalculator penaltyCalc, IBot bot, ChannelTracker channelTracker)
     {
-        _state = state;
+        _players = players;
         _questEngine = questEngine;
         _penaltyCalc = penaltyCalc;
         _bot = bot;
@@ -28,7 +28,7 @@ public sealed class KickHandler
     public async Task Handle(UserKickedEvent evt, CancellationToken ct)
     {
         var nick = evt.Kicked.Nick;
-        var player = _state.Players.FindByNick(nick);
+        var player = _players.FindByNick(nick);
 
         if (player is not null)
         {
@@ -36,7 +36,7 @@ public sealed class KickHandler
             var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Kick, player.Level);
             player.PenKick += pen;
             player.Next += pen;
-            _state.Players.SetOffline(player.Name);
+            _players.SetOffline(player.Name);
             await _bot.SendNoticeAsync(nick, $"Penalty of {DurationFormatter.Format(pen)} added to your timer for being kicked.", ct);
         }
 

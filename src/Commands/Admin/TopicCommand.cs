@@ -7,15 +7,15 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the TOPIC command.</summary>
 public sealed class TopicCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public TopicCommand(GameState state, IdleRpgConfig config, IBot bot, IChannelMessenger messenger)
+    public TopicCommand(PlayerRepository players, IdleRpgConfig config, IBot bot, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _config = config;
         _bot = bot;
         _messenger = messenger;
@@ -25,7 +25,7 @@ public sealed class TopicCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access loser.", ct);
             return;
@@ -34,7 +34,7 @@ public sealed class TopicCommand
         await _messenger.SendToUser(nick, "Okay.", ct);
 
         var top = string.Join(" ",
-            _state.Players.All
+            _players.All
                 .OrderByDescending(p => p.Level)
                 .ThenBy(p => p.Next)
                 .Take(3)

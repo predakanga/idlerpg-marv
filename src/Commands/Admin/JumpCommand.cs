@@ -9,15 +9,15 @@ namespace Marv.Plugins.IdleRpg.Commands.Admin;
 /// <summary>Handles the JUMP command.</summary>
 public sealed class JumpCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
     private readonly IBot _bot;
     private readonly IPlayerStore _playerStore;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public JumpCommand(GameState state, IBot bot, IPlayerStore playerStore, IChannelMessenger messenger)
+    public JumpCommand(PlayerRepository players, IBot bot, IPlayerStore playerStore, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
         _bot = bot;
         _playerStore = playerStore;
         _messenger = messenger;
@@ -27,7 +27,7 @@ public sealed class JumpCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        if (!(_state.Players.FindByNick(nick)?.IsAdmin ?? false))
+        if (!(_players.FindByNick(nick)?.IsAdmin ?? false))
         {
             await _messenger.SendToUser(nick, "You do not have access to JUMP.", ct);
             return;
@@ -39,7 +39,7 @@ public sealed class JumpCommand
             return;
         }
 
-        _playerStore.Save(_state.Players.ToDictionary());
+        _playerStore.Save(_players.ToDictionary());
         await _bot.SendRawAsync(new IrcMessage("QUIT", [$"JUMP to {ctx.Args[0]} from {ctx.Sender.Hostmask}"]), ct);
     }
 }

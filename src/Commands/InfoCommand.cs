@@ -8,15 +8,17 @@ namespace Marv.Plugins.IdleRpg.Commands;
 /// <summary>Handles the INFO command.</summary>
 public sealed class InfoCommand
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly RegisterCommand _registerCommand;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public InfoCommand(GameState state, IdleRpgConfig config, IBot bot, IChannelMessenger messenger)
+    public InfoCommand(PlayerRepository players, RegisterCommand registerCommand, IdleRpgConfig config, IBot bot, IChannelMessenger messenger)
     {
-        _state = state;
+        _players = players;
+        _registerCommand = registerCommand;
         _config = config;
         _bot = bot;
         _messenger = messenger;
@@ -26,12 +28,12 @@ public sealed class InfoCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var isAdmin = _state.Players.FindByNick(nick)?.IsAdmin ?? false;
+        var isAdmin = _players.FindByNick(nick)?.IsAdmin ?? false;
 
         if (!isAdmin && _config.AllowUserInfo)
         {
             var admins = string.Join(", ",
-                _state.Players.OnlinePlayers
+                _players.OnlinePlayers
                     .Where(p => p.IsAdmin)
                     .Select(p => p.Nick));
 
@@ -43,10 +45,10 @@ public sealed class InfoCommand
         }
         else
         {
-            var onlineCount = _state.Players.OnlineCount;
-            var totalCount = _state.Players.Count;
+            var onlineCount = _players.OnlineCount;
+            var totalCount = _players.Count;
             var admins = string.Join(", ",
-                _state.Players.OnlinePlayers
+                _players.OnlinePlayers
                     .Where(p => p.IsAdmin)
                     .Select(p => p.Nick));
 
@@ -56,8 +58,8 @@ public sealed class InfoCommand
 
             await _messenger.SendToUser(nick,
                 $"{onlineCount} IRPG users online of {totalCount} total users. " +
-                $"{_state.Registrations} accounts created since startup. " +
-                $"PAUSE_MODE is {(_state.PauseMode ? 1 : 0)}, SILENT_MODE is {(int)_state.SilentMode}. " +
+                $"{_registerCommand.Registrations} accounts created since startup. " +
+                $"PAUSE_MODE is {(_config.PauseMode ? 1 : 0)}, SILENT_MODE is {(int)_config.SilentMode}. " +
                 $"Admins online: {admins}. " +
                 $"Outgoing queue: {queueSize}. " +
                 $"Bytes sent/received: {stats.BytesSent}/{stats.BytesReceived}. " +

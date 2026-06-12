@@ -1,3 +1,4 @@
+using Marv.Core;
 using Marv.Core.Events;
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
@@ -32,8 +33,14 @@ public class IntegrationTests
         var monitor = Substitute.For<IOptionsMonitor<IdleRpgConfig>>();
         monitor.CurrentValue.Returns(config);
 
+        var marvConfig = Options.Create(new MarvConfiguration { Nick = "IdleBot" });
+
         return PluginTestHarness<IdleRpgPlugin>.Create(
-            services => services.AddSingleton(monitor),
+            services =>
+            {
+                services.AddSingleton(monitor);
+                services.AddSingleton(marvConfig);
+            },
             bot);
     }
 
@@ -49,8 +56,6 @@ public class IntegrationTests
             .Build();
 
         // Player needs to be on channel for registration
-        // Access internal state through the plugin
-        // Since we can't easily access GameState, we just verify the bot receives messages
         await harness.Plugin.OnRegister(ctx, CancellationToken.None);
 
         // Without being on channel, registration should fail

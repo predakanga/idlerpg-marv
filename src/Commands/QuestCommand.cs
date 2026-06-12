@@ -8,14 +8,16 @@ namespace Marv.Plugins.IdleRpg.Commands;
 /// <summary>Handles the QUEST command (query, not admin).</summary>
 public sealed class QuestCommand
 {
-    private readonly GameState _state;
+    private readonly QuestEngine _questEngine;
+    private readonly IGameClock _clock;
     private readonly IdleRpgConfig _config;
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new instance.</summary>
-    public QuestCommand(GameState state, IdleRpgConfig config, IChannelMessenger messenger)
+    public QuestCommand(QuestEngine questEngine, IGameClock clock, IdleRpgConfig config, IChannelMessenger messenger)
     {
-        _state = state;
+        _questEngine = questEngine;
+        _clock = clock;
         _config = config;
         _messenger = messenger;
     }
@@ -24,7 +26,7 @@ public sealed class QuestCommand
     public async Task Execute(CommandContext ctx, CancellationToken ct)
     {
         var nick = ctx.Sender.Nick;
-        var quest = _state.Quest;
+        var quest = _questEngine.Quest;
 
         if (quest.State == QuestState.Inactive)
         {
@@ -36,7 +38,7 @@ public sealed class QuestCommand
 
         if (quest.State == QuestState.TimedActive)
         {
-            var remaining = quest.QTime - _state.Clock.Now;
+            var remaining = quest.QTime - _clock.Now;
             await _messenger.SendToUser(nick, $"{questers} are on a quest to {quest.Text}. Quest to complete in {DurationFormatter.Format(remaining)}.", ct);
         }
         else

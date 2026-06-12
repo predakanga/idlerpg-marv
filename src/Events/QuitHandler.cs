@@ -8,20 +8,24 @@ namespace Marv.Plugins.IdleRpg.Events;
 /// <summary>Handles a user quitting IRC.</summary>
 public sealed class QuitHandler
 {
-    private readonly GameState _state;
+    private readonly PlayerRepository _players;
+    private readonly IGameClock _clock;
     private readonly IdleRpgConfig _config;
     private readonly IBot _bot;
+    private readonly string _botNick;
     private readonly QuestEngine _questEngine;
     private readonly PenaltyCalculator _penaltyCalc;
     private readonly ChannelTracker _channelTracker;
     private readonly NetsplitTracker _netsplitTracker;
 
     /// <summary>Creates a new instance.</summary>
-    public QuitHandler(GameState state, IdleRpgConfig config, IBot bot, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker, NetsplitTracker netsplitTracker)
+    public QuitHandler(PlayerRepository players, IGameClock clock, IdleRpgConfig config, IBot bot, string botNick, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker, NetsplitTracker netsplitTracker)
     {
-        _state = state;
+        _players = players;
+        _clock = clock;
         _config = config;
         _bot = bot;
+        _botNick = botNick;
         _questEngine = questEngine;
         _penaltyCalc = penaltyCalc;
         _channelTracker = channelTracker;
@@ -32,11 +36,11 @@ public sealed class QuitHandler
     public async Task Handle(UserQuitEvent evt, CancellationToken ct)
     {
         var nick = evt.User.Nick;
-        var player = _state.Players.FindByNick(nick);
+        var player = _players.FindByNick(nick);
 
-        if (nick == _state.PrimNick && _bot.Self.Nick != _state.PrimNick)
+        if (nick == _botNick && _bot.Self.Nick != _botNick)
         {
-            await _bot.ChangeNickAsync(_state.PrimNick, ct);
+            await _bot.ChangeNickAsync(_botNick, ct);
         }
 
         if (_config.DetectSplits && player is not null)
@@ -44,7 +48,7 @@ public sealed class QuitHandler
             var quitMsg = evt.Reason ?? "";
             if (NetsplitTracker.IsNetsplitQuit(quitMsg))
             {
-                _netsplitTracker.RecordSplit(evt.User.Hostmask, _state.Clock.Now, player.Name);
+                _netsplitTracker.RecordSplit(evt.User.Hostmask, _clock.Now, player.Name);
                 _channelTracker.TrackLeave(nick);
                 return;
             }
@@ -56,7 +60,7 @@ public sealed class QuitHandler
             var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
             player.PenQuit += pen;
             player.Next += pen;
-            _state.Players.SetOffline(player.Name);
+            _players.SetOffline(player.Name);
         }
 
         _channelTracker.TrackLeave(nick);
@@ -67,16 +71,16 @@ public sealed class QuitHandler
     {
         if (!_config.DetectSplits) return;
 
-        var expired = _netsplitTracker.GetExpiredSplits(_state.Clock.Now, _config.SplitWait);
+        var expired = _netsplitTracker.GetExpiredSplits(_clock.Now, _config.SplitWait);
 
         foreach (var (hostmask, account) in expired)
         {
-            if (_state.Players[account] is { } player)
+            if (_players[account] is { } player)
             {
                 var pen = _penaltyCalc.CalculatePenalty(PenaltyType.Quit, player.Level);
                 player.PenQuit += pen;
                 player.Next += pen;
-                _state.Players.SetOffline(account);
+                _players.SetOffline(account);
             }
             _netsplitTracker.RemoveSplit(hostmask);
         }
