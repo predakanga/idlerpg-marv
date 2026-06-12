@@ -1,9 +1,11 @@
+using Marv.Core;
 using Marv.Core.Platform;
 using Marv.Core.Plugin;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Security;
 using Marv.Plugins.IdleRpg.Services;
+using Microsoft.Extensions.Options;
 
 namespace Marv.Plugins.IdleRpg.Commands;
 
@@ -29,12 +31,12 @@ public sealed class RegisterCommand
     public void ResetLastReg() => _lastReg = 0;
 
     /// <summary>Creates a new instance.</summary>
-    public RegisterCommand(PlayerRepository players, IGameClock clock, Random rng, string botNick, IdleRpgConfig config, IBot bot, PasswordService passwords, IChannelMessenger messenger, ChannelTracker channelTracker)
+    public RegisterCommand(PlayerRepository players, IGameClock clock, Random rng, IOptions<MarvConfiguration> marvConfig, IdleRpgConfig config, IBot bot, PasswordService passwords, IChannelMessenger messenger, ChannelTracker channelTracker)
     {
         _players = players;
         _clock = clock;
         _rng = rng;
-        _botNick = botNick;
+        _botNick = marvConfig.Value.Nick;
         _config = config;
         _bot = bot;
         _passwords = passwords;

@@ -1,7 +1,9 @@
+using Marv.Core;
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Persistence;
 using Marv.Plugins.IdleRpg.Services;
+using Microsoft.Extensions.Options;
 
 namespace Marv.Plugins.IdleRpg.Engine;
 
@@ -26,6 +28,8 @@ public sealed class GameClock
     private readonly CombatEngine _combat;
     private readonly MovementEngine _movement;
     private readonly QuestEngine _quest;
+    private readonly NetsplitTracker _netsplitTracker;
+    private readonly PenaltyCalculator _penaltyCalc;
 
     private long _rpReport;
     private long _oldRpReport;
@@ -40,14 +44,16 @@ public sealed class GameClock
         MapItemManager mapItems,
         IdleRpgConfig config,
         IBot bot,
-        string botNick,
+        IOptions<MarvConfiguration> marvConfig,
         IChannelMessenger messenger,
         ChannelTracker channelTracker,
         IPlayerStore playerStore,
         EventEngine events,
         CombatEngine combat,
         MovementEngine movement,
-        QuestEngine quest)
+        QuestEngine quest,
+        NetsplitTracker netsplitTracker,
+        PenaltyCalculator penaltyCalc)
     {
         _players = players;
         _clock = clock;
@@ -56,7 +62,7 @@ public sealed class GameClock
         _mapItems = mapItems;
         _config = config;
         _bot = bot;
-        _botNick = botNick;
+        _botNick = marvConfig.Value.Nick;
         _messenger = messenger;
         _channelTracker = channelTracker;
         _playerStore = playerStore;
@@ -64,6 +70,8 @@ public sealed class GameClock
         _combat = combat;
         _movement = movement;
         _quest = quest;
+        _netsplitTracker = netsplitTracker;
+        _penaltyCalc = penaltyCalc;
     }
 
     /// <summary>Initializes the tick timer (called when the bot joins the channel).</summary>

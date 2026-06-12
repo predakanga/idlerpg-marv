@@ -1,7 +1,9 @@
+using Marv.Core;
 using Marv.Core.Events;
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Services;
+using Microsoft.Extensions.Options;
 
 namespace Marv.Plugins.IdleRpg.Events;
 
@@ -19,13 +21,13 @@ public sealed class QuitHandler
     private readonly NetsplitTracker _netsplitTracker;
 
     /// <summary>Creates a new instance.</summary>
-    public QuitHandler(PlayerRepository players, IGameClock clock, IdleRpgConfig config, IBot bot, string botNick, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker, NetsplitTracker netsplitTracker)
+    public QuitHandler(PlayerRepository players, IGameClock clock, IdleRpgConfig config, IBot bot, IOptions<MarvConfiguration> marvConfig, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker, NetsplitTracker netsplitTracker)
     {
         _players = players;
         _clock = clock;
         _config = config;
         _bot = bot;
-        _botNick = botNick;
+        _botNick = marvConfig.Value.Nick;
         _questEngine = questEngine;
         _penaltyCalc = penaltyCalc;
         _channelTracker = channelTracker;

@@ -1,7 +1,9 @@
+using Marv.Core;
 using Marv.Core.Events;
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Engine;
 using Marv.Plugins.IdleRpg.Services;
+using Microsoft.Extensions.Options;
 
 namespace Marv.Plugins.IdleRpg.Events;
 
@@ -16,11 +18,11 @@ public sealed class NickChangeHandler
     private readonly ChannelTracker _channelTracker;
 
     /// <summary>Creates a new instance.</summary>
-    public NickChangeHandler(PlayerRepository players, IBot bot, string botNick, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker)
+    public NickChangeHandler(PlayerRepository players, IBot bot, IOptions<MarvConfiguration> marvConfig, QuestEngine questEngine, PenaltyCalculator penaltyCalc, ChannelTracker channelTracker)
     {
         _players = players;
         _bot = bot;
-        _botNick = botNick;
+        _botNick = marvConfig.Value.Nick;
         _questEngine = questEngine;
         _penaltyCalc = penaltyCalc;
         _channelTracker = channelTracker;

@@ -1,6 +1,8 @@
+using Marv.Core;
 using Marv.Core.Platform;
 using Marv.Plugins.IdleRpg.Models;
 using Marv.Plugins.IdleRpg.Services;
+using Microsoft.Extensions.Options;
 
 namespace Marv.Plugins.IdleRpg.Engine;
 
@@ -17,12 +19,12 @@ public sealed class CombatEngine
     private readonly IChannelMessenger _messenger;
 
     /// <summary>Creates a new combat engine.</summary>
-    public CombatEngine(PlayerRepository players, IBot bot, Random rng, string botNick, IdleRpgConfig config, IChannelMessenger messenger)
+    public CombatEngine(PlayerRepository players, IBot bot, Random rng, IOptions<MarvConfiguration> marvConfig, IdleRpgConfig config, IChannelMessenger messenger)
     {
         _players = players;
         _bot = bot;
         _rng = rng;
-        _botNick = botNick;
+        _botNick = marvConfig.Value.Nick;
         _config = config;
         _messenger = messenger;
     }
