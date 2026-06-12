@@ -1,4 +1,5 @@
 using Marv.Plugins.IdleRpg.Models;
+using Microsoft.Extensions.Options;
 
 namespace Marv.Plugins.IdleRpg.Persistence;
 
@@ -7,8 +8,8 @@ public sealed class TsvItemStore : IItemStore
 {
     private readonly string _path;
 
-    /// <summary>Creates a store backed by the given file path.</summary>
-    public TsvItemStore(string path) => _path = path;
+    /// <summary>Creates a store backed by the configured item database file path.</summary>
+    public TsvItemStore(IOptions<IdleRpgConfig> config) => _path = config.Value.ItemDbFile;
 
     /// <inheritdoc />
     public Dictionary<string, List<MapItem>> Load(long currentTime) => ItemDatabase.Load(_path, currentTime);

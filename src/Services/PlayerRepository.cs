@@ -1,4 +1,5 @@
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Persistence;
 
 namespace Marv.Plugins.IdleRpg.Services;
 
@@ -11,10 +12,10 @@ public sealed class PlayerRepository
     private Dictionary<string, Player> _players;
     private readonly Dictionary<string, string> _nickIndex = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Creates a new player repository with an optional initial dictionary.</summary>
-    public PlayerRepository(Dictionary<string, Player>? players = null)
+    /// <summary>Creates a new player repository, loading from the given store.</summary>
+    public PlayerRepository(IPlayerStore store)
     {
-        _players = players ?? [];
+        _players = store.Load();
         RebuildNickIndex();
     }
 

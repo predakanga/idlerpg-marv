@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 namespace Marv.Plugins.IdleRpg.Engine;
 
 /// <summary>
@@ -11,16 +13,13 @@ public sealed class LevelCalculator
     private readonly double _rpPenStep;
 
     /// <summary>
-    /// Creates a new calculator with the given configuration values.
+    /// Creates a new calculator from the plugin configuration.
     /// </summary>
-    /// <param name="rpBase">Base time in seconds (default 600).</param>
-    /// <param name="rpStep">Level-up exponent (default 1.16).</param>
-    /// <param name="rpPenStep">Penalty exponent (default 1.14).</param>
-    public LevelCalculator(int rpBase, double rpStep, double rpPenStep)
+    public LevelCalculator(IOptions<IdleRpgConfig> config)
     {
-        _rpBase = rpBase;
-        _rpStep = rpStep;
-        _rpPenStep = rpPenStep;
+        _rpBase = config.Value.RpBase;
+        _rpStep = config.Value.RpStep;
+        _rpPenStep = config.Value.RpPenStep;
     }
 
     /// <summary>

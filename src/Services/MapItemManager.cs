@@ -1,4 +1,5 @@
 using Marv.Plugins.IdleRpg.Models;
+using Marv.Plugins.IdleRpg.Persistence;
 
 namespace Marv.Plugins.IdleRpg.Services;
 
@@ -9,10 +10,10 @@ public sealed class MapItemManager
 {
     private Dictionary<string, List<MapItem>> _items;
 
-    /// <summary>Creates a new instance with the given initial items.</summary>
-    public MapItemManager(Dictionary<string, List<MapItem>>? items = null)
+    /// <summary>Creates a new instance, loading items from the given store.</summary>
+    public MapItemManager(IItemStore store, IGameClock clock)
     {
-        _items = items ?? [];
+        _items = store.Load(clock.Now);
     }
 
     /// <summary>Gets the items at a given position, or null if none.</summary>

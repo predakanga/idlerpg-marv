@@ -1,4 +1,5 @@
 using Marv.Plugins.IdleRpg.Models;
+using Microsoft.Extensions.Options;
 
 namespace Marv.Plugins.IdleRpg.Engine;
 
@@ -36,13 +37,13 @@ public sealed class PenaltyCalculator
     private readonly int _limitPen;
 
     /// <summary>
-    /// Creates a new penalty calculator with the given configuration.
+    /// Creates a new penalty calculator from the plugin configuration.
     /// </summary>
-    public PenaltyCalculator(LevelCalculator levelCalc, int rpBase, int limitPen)
+    public PenaltyCalculator(LevelCalculator levelCalc, IOptions<IdleRpgConfig> config)
     {
         _levelCalc = levelCalc;
-        _rpBase = rpBase;
-        _limitPen = limitPen;
+        _rpBase = config.Value.RpBase;
+        _limitPen = config.Value.LimitPen;
     }
 
     /// <summary>

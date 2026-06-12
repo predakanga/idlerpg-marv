@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 namespace Marv.Plugins.IdleRpg.Engine;
 
 /// <summary>
@@ -8,9 +10,10 @@ public sealed class ModifierLog
 {
     private readonly string? _path;
 
-    /// <summary>Creates a modifier log writer.</summary>
-    public ModifierLog(string? path)
+    /// <summary>Creates a modifier log writer from the plugin configuration.</summary>
+    public ModifierLog(IOptions<IdleRpgConfig> config)
     {
+        var path = config.Value.ModsFile;
         _path = string.IsNullOrEmpty(path) ? null : path;
     }
 
